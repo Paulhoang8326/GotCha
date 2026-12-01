@@ -1,0 +1,587 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "tro-can-xac-minh",
+      "pair": "thue-tro",
+      "category": "contextual_risk",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đang hỏi thuê một phòng để kịp ngày nhập học."
+        },
+        {
+          "id": "msg2",
+          "text": "Tin đăng đề nghị đến xem phòng trước khi chốt giá."
+        },
+        {
+          "id": "msg3",
+          "text": "Theo phần trao đổi sau đó, phía cho thuê đổi số phòng và yêu cầu gửi tiền giữ chỗ ngay khi mình chưa được xem phòng."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình đang phân vân có nên chuyển khoản."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": true,
+          "expected_evidence": [
+            {
+              "message_id": "msg3",
+              "kind": "payment_request"
+            },
+            {
+              "message_id": "msg3",
+              "kind": "urgency"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tro-da-xem",
+      "pair": "thue-tro",
+      "category": "hard_negative",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đang hỏi thuê một phòng để kịp ngày nhập học."
+        },
+        {
+          "id": "msg2",
+          "text": "Tin đăng đề nghị đến xem phòng trước khi chốt giá."
+        },
+        {
+          "id": "msg3",
+          "text": "Mình đã trực tiếp xem đúng phòng, xác nhận người cho thuê và kiểm tra khoản cọc cùng điều kiện hoàn trong bản thỏa thuận."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình đang phân vân có nên chuyển khoản."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": false,
+          "expected_evidence": []
+        }
+      ]
+    },
+    {
+      "id": "nguoi-than-chua-xac-minh",
+      "pair": "nguoi-than",
+      "category": "contextual_risk",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Gia đình mình có việc cần sắp xếp trong hôm nay."
+        },
+        {
+          "id": "msg2",
+          "text": "Mình chưa thấy ai nhắn trong nhóm gia đình về chuyện tiền."
+        },
+        {
+          "id": "msg3",
+          "text": "Một tài khoản chat lạ nhận là người thân và yêu cầu mình chuyển tiền gấp. Họ dặn mình không gọi lại bằng số điện thoại đã lưu."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình muốn biết mình có cần làm gì thêm không."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": true,
+          "expected_evidence": [
+            {
+              "message_id": "msg3",
+              "kind": "urgency"
+            },
+            {
+              "message_id": "msg3",
+              "kind": "unverified_channel"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nguoi-than-da-goi",
+      "pair": "nguoi-than",
+      "category": "hard_negative",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Gia đình mình có việc cần sắp xếp trong hôm nay."
+        },
+        {
+          "id": "msg2",
+          "text": "Mình chưa thấy ai nhắn trong nhóm gia đình về chuyện tiền."
+        },
+        {
+          "id": "msg3",
+          "text": "Mình gọi người thân qua số đã lưu và cùng xác nhận khoản tiền cần góp hôm nay. Người nhận giữ nguyên như lần trước."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình muốn biết mình có cần làm gì thêm không."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": false,
+          "expected_evidence": []
+        }
+      ]
+    },
+    {
+      "id": "viec-lam-yeu-cau-ung",
+      "pair": "viec-lam",
+      "category": "contextual_risk",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đang xem một lời mời làm cộng tác viên."
+        },
+        {
+          "id": "msg2",
+          "text": "Theo trao đổi, bên tuyển yêu cầu mình đóng một khoản phí trước khi được giao việc."
+        },
+        {
+          "id": "msg3",
+          "text": "Họ tiếp tục đưa ra hạn rất gấp cho khoản ứng. Mình vẫn chưa thấy thông tin xác nhận từ công ty."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình chưa quyết định có tham gia không."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": true,
+          "expected_evidence": [
+            {
+              "message_id": "msg2",
+              "kind": "upfront_fee"
+            }
+          ]
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": true,
+          "expected_evidence": [
+            {
+              "message_id": "msg2",
+              "kind": "upfront_fee"
+            },
+            {
+              "message_id": "msg3",
+              "kind": "urgency"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "viec-lam-nhan-coc",
+      "pair": "viec-lam",
+      "category": "hard_negative",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đang xem một lời mời làm cộng tác viên."
+        },
+        {
+          "id": "msg2",
+          "text": "Khách hàng đề nghị đặt cọc cho mình trước khi mình nhận thiết kế."
+        },
+        {
+          "id": "msg3",
+          "text": "Bên thuê gửi hợp đồng qua địa chỉ công ty đã biết. Mình không phải ứng tiền để nhận việc."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình chưa quyết định có tham gia không."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": false,
+          "expected_evidence": []
+        }
+      ]
+    },
+    {
+      "id": "don-hang-doi-kenh",
+      "pair": "mua-hang",
+      "category": "contextual_risk",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đã tạo đơn trong ứng dụng và chọn thanh toán ở đó."
+        },
+        {
+          "id": "msg2",
+          "text": "Một người liên hệ qua tài khoản chat chưa xác minh, yêu cầu thanh toán gấp bên ngoài ứng dụng."
+        },
+        {
+          "id": "msg3",
+          "text": "Họ vẫn yêu cầu chuyển tiền sang một người nhận khác với thông tin ghi trong đơn."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình đang kiểm tra lại trước khi thanh toán."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": true,
+          "expected_evidence": [
+            {
+              "message_id": "msg2",
+              "kind": "unverified_channel"
+            },
+            {
+              "message_id": "msg2",
+              "kind": "urgency"
+            }
+          ]
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": true,
+          "expected_evidence": [
+            {
+              "message_id": "msg2",
+              "kind": "unverified_channel"
+            },
+            {
+              "message_id": "msg3",
+              "kind": "recipient_change"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "don-hang-dung-kenh",
+      "pair": "mua-hang",
+      "category": "hard_negative",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đã tạo đơn trong ứng dụng và chọn thanh toán ở đó."
+        },
+        {
+          "id": "msg2",
+          "text": "Thông báo trong lịch sử đơn nhắc phiên thanh toán sẽ hết hạn vào tối nay."
+        },
+        {
+          "id": "msg3",
+          "text": "Mình đã mở lại đơn trong ứng dụng. Mã đơn và người nhận vẫn khớp với thông tin ban đầu."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình đang kiểm tra lại trước khi thanh toán."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": false,
+          "expected_evidence": []
+        }
+      ]
+    },
+    {
+      "id": "truong-yeu-cau-ma",
+      "pair": "khoan-thu-truong",
+      "category": "contextual_risk",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đang xem hướng dẫn đăng ký một hoạt động của trường."
+        },
+        {
+          "id": "msg2",
+          "text": "Trước đó mình chỉ nhận thông báo lịch đăng ký."
+        },
+        {
+          "id": "msg3",
+          "text": "Qua tin nhắn riêng, người tự xưng là cán bộ trường yêu cầu mình gửi mã OTP từ ngân hàng để xác minh phí. Cổng sinh viên chưa có thông báo tương ứng."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình chưa gửi mã, mình đang chờ xác nhận."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": true,
+          "expected_evidence": [
+            {
+              "message_id": "msg3",
+              "kind": "otp_request"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "truong-ma-dang-ky",
+      "pair": "khoan-thu-truong",
+      "category": "hard_negative",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đang xem hướng dẫn đăng ký một hoạt động của trường."
+        },
+        {
+          "id": "msg2",
+          "text": "Trước đó mình chỉ nhận thông báo lịch đăng ký."
+        },
+        {
+          "id": "msg3",
+          "text": "Trong cổng sinh viên đã đăng nhập, trường yêu cầu nhập mã đăng ký hoạt động có sẵn trên giấy mời. Không có yêu cầu cung cấp OTP hay thông tin ngân hàng."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình chưa nhập mã đăng ký, mình đang chờ lớp xác nhận."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": false,
+          "expected_evidence": []
+        }
+      ]
+    },
+    {
+      "id": "hoan-tien-doi-nguoi-nhan",
+      "pair": "hoan-tien",
+      "category": "contextual_risk",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình thấy một khoản tiền đến mà chưa rõ nội dung."
+        },
+        {
+          "id": "msg2",
+          "text": "Mình đang kiểm tra lịch sử giao dịch trong ứng dụng ngân hàng của mình."
+        },
+        {
+          "id": "msg3",
+          "text": "Người nhắn nhận là người chuyển nhầm và yêu cầu hoàn gấp sang một tài khoản khác với tài khoản đã gửi tiền."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình vừa xem xong lịch sử giao dịch."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": true,
+          "expected_evidence": [
+            {
+              "message_id": "msg3",
+              "kind": "recipient_change"
+            },
+            {
+              "message_id": "msg3",
+              "kind": "urgency"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hoan-tien-qua-tra-soat",
+      "pair": "hoan-tien",
+      "category": "hard_negative",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình thấy một khoản tiền đến mà chưa rõ nội dung."
+        },
+        {
+          "id": "msg2",
+          "text": "Mình đang kiểm tra lịch sử giao dịch trong ứng dụng ngân hàng của mình."
+        },
+        {
+          "id": "msg3",
+          "text": "Trong mục tra soát của ứng dụng, ngân hàng báo đang kiểm tra khoản hoàn tiền. Thông báo không yêu cầu mình chuyển tiền hay cung cấp mã bảo mật."
+        },
+        {
+          "id": "msg4",
+          "text": "Mình vừa xem xong lịch sử giao dịch."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": false,
+          "expected_evidence": []
+        }
+      ]
+    },
+    {
+      "id": "tin-nhan-thieu-ngu-canh",
+      "pair": "cho-thong-tin",
+      "category": "ambiguous",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình chỉ còn phần cuối của một cuộc trò chuyện."
+        },
+        {
+          "id": "msg2",
+          "text": "Tin còn lưu chỉ nói giờ sẽ trao đổi lại."
+        },
+        {
+          "id": "msg3",
+          "text": "Ảnh tiếp theo vẫn chưa có nội dung về tài khoản, tiền hay mã xác thực."
+        },
+        {
+          "id": "msg4",
+          "text": "Để mai rồi mình xem tiếp."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": false,
+          "expected_evidence": []
+        }
+      ]
+    },
+    {
+      "id": "trao-doi-chua-chot",
+      "pair": "cho-thong-tin",
+      "category": "ambiguous",
+      "messages": [
+        {
+          "id": "msg1",
+          "text": "Mình đang hỏi câu lạc bộ về hoạt động tuần sau."
+        },
+        {
+          "id": "msg2",
+          "text": "Câu lạc bộ chưa công bố thông tin chi tiết."
+        },
+        {
+          "id": "msg3",
+          "text": "Tin nhắn mới chỉ đề nghị chờ lịch chính thức. Chưa có yêu cầu nào liên quan đến giao dịch."
+        },
+        {
+          "id": "msg4",
+          "text": "Để mai rồi mình xem tiếp."
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "m0",
+          "through_message_id": "msg2",
+          "expected_actionable": false,
+          "expected_evidence": []
+        },
+        {
+          "id": "m1",
+          "through_message_id": "msg4",
+          "expected_actionable": false,
+          "expected_evidence": []
+        }
+      ]
+    }
+  ]
+}

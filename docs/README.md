@@ -1,3 +1,5 @@
 # Technical documentation
 
-Add the architecture diagram, API contract, and integration notes here. Do not include private Drive links or credentials.
+- [AI analysis API contract](api-contract.md)
+- [AI integration notes](../ai/README.md)
+- [Dataset and evaluation](../data/README.md)
