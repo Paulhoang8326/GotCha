@@ -210,7 +210,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--env-file", type=Path, help="Load provider settings from this file.")
+    parser.add_argument("--max-pairs", type=int, help="Run only the first N complete case pairs.")
     args = parser.parse_args(argv)
+    if args.max_pairs is not None and args.max_pairs < 1:
+        parser.error("--max-pairs must be positive")
     try:
         if args.env_file is not None:
             if not args.env_file.is_file():
@@ -221,6 +224,11 @@ def main(argv=None):
     except (OSError, ValueError, KeyError, TypeError, ProviderError) as error:
         print(f"Evaluation could not start ({type(error).__name__}). Check the dataset and provider configuration.", file=sys.stderr)
         return 2
+
+    if args.max_pairs is not None:
+        pairs_in_order = list(dict.fromkeys(case.pair for case in cases))
+        selected_pairs = set(pairs_in_order[:args.max_pairs])
+        cases = tuple(case for case in cases if case.pair in selected_pairs)
 
     report = run_evaluation(cases, provider)
     print(json.dumps(report, indent=2, ensure_ascii=False))

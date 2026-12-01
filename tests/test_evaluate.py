@@ -141,3 +141,13 @@ def test_cli_exits_with_failure_when_all_provider_calls_fail(monkeypatch, capsys
     assert report["coverage"]["denominator"] > 0
     assert report["comparison"]["shared_successful_checkpoints"] == 0
     assert "detail that should not be printed" not in stdout
+
+
+def test_cli_max_pairs_keeps_both_cases_and_all_checkpoints(monkeypatch, capsys):
+    monkeypatch.setattr(OpenAICompatibleProvider, "from_env", RecordingProvider)
+    assert main(["--max-pairs", "2"]) == 0
+
+    report = json.loads(capsys.readouterr().out)
+    assert report["cases"] == 4
+    assert report["coverage"] == {"numerator": 16, "denominator": 16}
+    assert len({item["pair"] for item in report["observations"]}) == 2
