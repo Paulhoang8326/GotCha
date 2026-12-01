@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161629">
+  <meta name="description" content="Phân tích dấu hiệu rủi ro theo diễn biến hội thoại và kiểm tra trước khi chuyển tiền.">
+  <title>ScamJourney — Kiểm tra hội thoại trước khi chuyển tiền</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Chuyển đến phần phân tích</a>
+  <header class="hero" id="top">
+    <div class="page-width">
+      <div class="topbar">
+        <a class="brand" href="#top" aria-label="ScamJourney, đầu trang">
+          <span class="brand-mark" aria-hidden="true"><span class="icon icon-shield"></span></span>
+          <span>Scam<span class="brand-accent">Journey</span></span>
+        </a>
+        <a class="topbar-link" href="#workspace">Dùng thử</a>
+      </div>
+      <div class="hero-body">
+        <div class="hero-copy">
+          <h1>Bình tĩnh trước khi <span>chuyển tiền.</span></h1>
+          <p>Đọc lại cuộc trò chuyện theo từng mốc, xem dấu hiệu rủi ro và biết cần xác minh gì trước khi hành động.</p>
+        </div>
+        <div class="hero-art has-image" aria-hidden="true">
+          <img class="hero-image" src="/assets/hero.webp" alt="" width="1200" height="675" fetchpriority="high">
+          <div class="art-orbit orbit-one"></div>
+          <div class="art-orbit orbit-two"></div>
+          <div class="art-point point-one"></div>
+          <div class="art-point point-two"></div>
+          <div class="art-point point-three"></div>
+          <div class="art-bubble bubble-back"><i></i><i></i></div>
+          <div class="art-bubble bubble-front"><i></i><i></i><i></i></div>
+          <div class="art-shield"><span class="icon icon-shield"></span></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="workspace" class="page-width workspace">
+    <section class="card input-card" aria-labelledby="input-title">
+      <div class="card-heading">
+        <div class="card-icon input-icon" aria-hidden="true"><span class="icon icon-chat"></span></div>
+        <div>
+          <h2 id="input-title">Cuộc trò chuyện</h2>
+          <p>Thêm nội dung bạn muốn kiểm tra.</p>
+        </div>
+        <button type="button" class="quiet-button clear-button" id="clear-input" aria-label="Xóa hội thoại và kết quả" disabled>Xóa</button>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Nguồn hội thoại">
+        <button type="button" id="tab-text" role="tab" aria-selected="true" aria-controls="panel-text">Văn bản</button>
+        <button type="button" id="tab-image" role="tab" aria-selected="false" aria-controls="panel-image" tabindex="-1">Ảnh chụp</button>
+        <button type="button" id="tab-file" role="tab" aria-selected="false" aria-controls="panel-file" tabindex="-1">Tệp</button>
+      </div>
+
+      <section id="panel-text" role="tabpanel" aria-labelledby="tab-text">
+        <p id="review-notice" class="review-notice" hidden>Đã trích nội dung. Hãy sửa chỗ sai và che thông tin riêng tư trước khi phân tích.</p>
+        <label for="transcript" class="field-label">Nội dung hội thoại</label>
+        <textarea id="transcript" name="transcript" maxlength="30000" aria-describedby="text-hint text-count" placeholder="Dán tin nhắn hoặc ghi lại diễn biến bạn đã gặp…"></textarea>
+        <div class="field-footer">
+          <p id="text-hint">Mỗi tin nhắn một dòng, từ cũ đến mới.</p>
+          <p id="text-count">0 dòng · 0 / 30.000 ký tự</p>
+        </div>
+        <div class="samples">
+          <p class="field-label">Thử hội thoại mẫu</p>
+          <div class="sample-buttons">
+            <button type="button" class="sample-button" data-sample="recipient">Đổi người nhận</button>
+            <button type="button" class="sample-button" data-sample="confirmed">Đã đối chiếu</button>
+            <button type="button" class="sample-button" data-sample="incomplete">Thiếu bối cảnh</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-image" role="tabpanel" aria-labelledby="tab-image" hidden>
+        <div class="upload-zone" id="drop-image">
+          <div class="upload-icon" aria-hidden="true"><span class="icon icon-upload"></span></div>
+          <p class="upload-title">Kéo ảnh chụp vào đây</p>
+          <p id="image-hint" class="upload-hint">Tối đa 4 ảnh PNG, JPG hoặc WebP theo thứ tự tin nhắn. Mỗi ảnh tối đa 4 MiB.</p>
+          <input type="file" id="input-image" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" multiple hidden>
+          <button type="button" class="secondary-button choose-file" data-upload="image" aria-describedby="image-hint">Chọn ảnh</button>
+        </div>
+        <ul class="file-list" id="files-image" aria-label="Ảnh chụp đã chọn" hidden></ul>
+      </section>
+
+      <section id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+        <div class="upload-zone" id="drop-file">
+          <div class="upload-icon" aria-hidden="true"><span class="icon icon-upload"></span></div>
+          <p class="upload-title">Kéo tệp hội thoại vào đây</p>
+          <p id="file-hint" class="upload-hint">Chọn 1 tệp PDF, TXT, CSV hoặc JSON, tối đa 4 MiB.</p>
+          <input type="file" id="input-file" accept=".pdf,.txt,.csv,.json,application/pdf,text/plain,text/csv,application/json" hidden>
+          <button type="button" class="secondary-button choose-file" data-upload="file" aria-describedby="file-hint">Chọn tệp</button>
+        </div>
+        <ul class="file-list" id="files-file" aria-label="Tệp hội thoại đã chọn" hidden></ul>
+      </section>
+
+      <p class="replace-hint" id="replace-hint" hidden>Nội dung trích xuất sẽ thay phần văn bản hiện có.</p>
+      <p class="notice error-notice" id="input-error" role="alert" hidden></p>
+      <button class="primary-button" type="button" id="primary-action" disabled>
+        <span class="button-spinner" aria-hidden="true" hidden></span>
+        <span id="primary-label">Phân tích hội thoại</span>
+      </button>
+      <p class="privacy-note"><span class="icon icon-lock" aria-hidden="true"></span><span>Hãy che mã xác thực và thông tin cá nhân. Ảnh và PDF được gửi đến Gemini để đọc. Văn bản được gửi đến model khi bạn chọn phân tích.</span></p>
+    </section>
+
+    <section class="card result-card" id="result-card" aria-labelledby="result-title">
+      <div class="card-heading">
+        <div class="card-icon result-icon" aria-hidden="true"><span class="icon icon-timeline"></span></div>
+        <div>
+          <h2 id="result-title" tabindex="-1">Kết quả phân tích</h2>
+          <p>Dấu hiệu, bằng chứng và bước xác minh.</p>
+        </div>
+      </div>
+      <div id="result-empty" class="result-placeholder">
+        <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h3>Chưa có kết quả</h3>
+        <p>Thêm hội thoại hoặc chọn một mẫu để xem các mốc cần chú ý và tin nhắn liên quan.</p>
+      </div>
+      <div id="result-loading" class="result-placeholder" hidden>
+        <div class="result-spinner" aria-hidden="true"></div>
+        <h3>Đang phân tích hội thoại</h3>
+        <p>ScamJourney đang đối chiếu các dấu hiệu với tin nhắn nguồn.</p>
+      </div>
+      <div id="result-error" class="result-placeholder" hidden>
+        <div class="error-mark" aria-hidden="true">!</div>
+        <h3>Chưa thể phân tích</h3>
+        <p id="result-error-copy"></p>
+        <button id="retry-analysis" class="secondary-button" type="button">Thử lại</button>
+      </div>
+      <div id="result-content" class="result-content" hidden></div>
+    </section>
+
+    <p class="sr-only" id="status-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+
+  <footer class="page-width footer">
+    <span>ScamJourney</span>
+    <p>Kết quả hỗ trợ xác minh. Hãy kiểm tra qua kênh chính thức trước khi chuyển tiền.</p>
+  </footer>
+</body>
+</html>

@@ -14,7 +14,7 @@ Mỗi ca có bốn tin nhắn, mốc sớm `m0` sau tin thứ hai và mốc mu�
 
 ## Chạy đánh giá
 
-Từ thư mục gốc của repo, chạy lệnh sau khi cài các phụ thuộc Python và cấu hình `LLM_API_KEY`, `LLM_MODEL` trong môi trường. `LLM_BASE_URL` là tùy chọn nếu dùng máy chủ tương thích OpenAI khác.
+Từ thư mục gốc của repo, chạy lệnh sau khi cài các phụ thuộc Python và cấu hình `GEMINI_API_KEY`, `GEMINI_MODEL` trong môi trường. Chế độ tương thích OpenAI cho hội thoại văn bản dùng `LLM_API_KEY`, `LLM_MODEL` và tùy chọn `LLM_BASE_URL`.
 
 ```shell
 python -m ai.evaluate

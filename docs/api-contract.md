@@ -1,6 +1,6 @@
 # AI analysis API contract
 
-The reference FastAPI app (`ai.api:app`) offers this interface for frontend and backend integration. A Next.js server route can forward the request and present the result. The model key is configured in the API process.
+The FastAPI app (`ai.api:app`) serves the web interface at `GET /` and the API on the same origin. The model key is configured in the API process.
 
 ## Request
 
@@ -11,6 +11,14 @@ The reference FastAPI app (`ai.api:app`) offers this interface for frontend and 
 ```
 
 Alternatively, supply `messages` with `id` and `text`, plus optional `speaker` and `timestamp`. Send the oldest message first. IDs are unique within a request. Input is limited to 100 nonblank messages, 6,000 characters per message and 30,000 characters of message text. For a transcript, the API creates `m1`, `m2` and subsequent IDs from nonblank lines.
+
+## Prepare an uploaded conversation
+
+`POST /transcribe` accepts `{"files":[{"name":"conversation.txt","data":"BASE64"}]}`. Use ordinary base64 without a data URL prefix. The response is `{"transcript":"…"}`. The web UI shows this text for review and editing before the user submits it to `/analyze`.
+
+- Supported uploads include 1–4 PNG, JPG, JPEG or WebP files, or a single PDF, TXT, CSV or JSON file. Send images in chronological order. Each file can be at most 4 MiB and all files combined at most 10 MiB.
+- TXT, CSV and JSON use UTF-8. CSV recognizes a `text`, `content` or `message` column, optionally with `sender` or `speaker`. JSON accepts a text array, an array of message objects or an object containing `messages`.
+- The server parses text documents locally and sends images and PDFs to Gemini for transcription. The output is subject to the conversation limits above.
 
 ## Example response
 
@@ -46,7 +54,9 @@ Errors return `{ "detail": { "code": "...", "message": "..." } }`.
 
 | HTTP | Code | UI behavior |
 |---|---|---|
+| 413 | `input_too_large` | Ask the user to reduce the request size. |
 | 422 | `invalid_input` | Ask the user to check the input format and length. |
+| 422 | `invalid_file` | Show the safe validation message for the file. |
 | 502 | `invalid_model_output` | Show that no usable analysis was returned and allow a retry. |
 | 503 | `analysis_unavailable` | Show that analysis is temporarily unavailable and allow a retry. |
 

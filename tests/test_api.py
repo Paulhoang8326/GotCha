@@ -1,3 +1,4 @@
+import base64
 from collections.abc import Sequence
 
 import pytest
@@ -95,11 +96,52 @@ def test_provider_failures_are_not_returned_as_risk_results(
 
 
 def test_missing_provider_configuration_keeps_health_available(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_MODEL", raising=False)
+    for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "LLM_API_KEY", "LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
     client = TestClient(create_app())
 
     assert client.get("/health").json() == {"status": "ok"}
     response = client.post("/analyze", json={"transcript": "Nội dung giả lập."})
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "analysis_unavailable"
+
+
+def test_uploaded_text_is_prepared_for_review_before_analysis() -> None:
+    provider = FixedProvider(prediction("payment_request"))
+    client = TestClient(create_app(provider))
+    chat = "A: Mình đã xem hóa đơn.\nB: Đây là khoản đã xác nhận."
+    response = client.post("/transcribe", json={"files": [
+        {"name": "conversation.TXT", "data": base64.b64encode(chat.encode()).decode()},
+    ]})
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"transcript": chat}
+    assert provider.messages == []
+
+    analysis = client.post("/analyze", json=response.json())
+    assert analysis.status_code == 200
+    assert [message.text for message in provider.messages] == chat.splitlines()
+
+
+def test_invalid_upload_produces_safe_error() -> None:
+    response = TestClient(create_app()).post("/transcribe", json={"files": [
+        {"name": "notes.jpg", "data": base64.b64encode(b"private content").decode()},
+    ]})
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "invalid_file"
+    assert "private content" not in response.text
+
+
+def test_http_body_limit_covers_requests_without_content_length() -> None:
+    def chunks():
+        for _ in range(9):
+            yield b" " * (64 * 1024)
+
+    response = TestClient(create_app()).post(
+        "/analyze", content=chunks(), headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["detail"]["code"] == "input_too_large"

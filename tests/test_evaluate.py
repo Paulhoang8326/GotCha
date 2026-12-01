@@ -3,7 +3,7 @@ import json
 import pytest
 
 from ai.evaluate import DEFAULT_CASES, load_cases, main, run_evaluation
-from ai.provider import ModelOutputError, OpenAICompatibleProvider, ProviderError
+from ai.provider import ModelOutputError, ProviderError
 from ai.schemas import AnalysisResult, Evidence, Signal, SignalKind
 
 
@@ -131,7 +131,7 @@ def test_cli_exits_with_failure_when_all_provider_calls_fail(monkeypatch, capsys
         def complete(self, messages):
             raise ProviderError("detail that should not be printed")
 
-    monkeypatch.setattr(OpenAICompatibleProvider, "from_env", FailingProvider)
+    monkeypatch.setattr("ai.evaluate.get_analysis_provider", FailingProvider)
     assert main([]) == 1
 
     stdout = capsys.readouterr().out
@@ -144,7 +144,7 @@ def test_cli_exits_with_failure_when_all_provider_calls_fail(monkeypatch, capsys
 
 
 def test_cli_max_pairs_keeps_both_cases_and_all_checkpoints(monkeypatch, capsys):
-    monkeypatch.setattr(OpenAICompatibleProvider, "from_env", RecordingProvider)
+    monkeypatch.setattr("ai.evaluate.get_analysis_provider", RecordingProvider)
     assert main(["--max-pairs", "2"]) == 0
 
     report = json.loads(capsys.readouterr().out)

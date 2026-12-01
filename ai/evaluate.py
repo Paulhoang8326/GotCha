@@ -9,8 +9,9 @@ import sys
 
 from dotenv import load_dotenv
 
+from ai.model_config import get_analysis_provider
 from ai.pipeline import analyze_messages
-from ai.provider import OpenAICompatibleProvider, ProviderError
+from ai.provider import ProviderError
 from ai.risk import RiskLevel, assess_risk
 from ai.schemas import Message, SignalKind
 
@@ -220,7 +221,7 @@ def main(argv=None):
                 raise FileNotFoundError("Provider environment file does not exist.")
             load_dotenv(args.env_file)
         cases = load_cases(args.cases)
-        provider = OpenAICompatibleProvider.from_env()
+        provider = get_analysis_provider()
     except (OSError, ValueError, KeyError, TypeError, ProviderError) as error:
         print(f"Evaluation could not start ({type(error).__name__}). Check the dataset and provider configuration.", file=sys.stderr)
         return 2
