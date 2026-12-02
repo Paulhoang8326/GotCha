@@ -1,0 +1,79 @@
+[
+  {
+    "pattern_id": "shopping_deposit",
+    "title": "Đặt cọc mua hàng và thanh toán ngoài nền tảng",
+    "summary": "Kiểm tra người bán và chính sách bảo vệ người mua trước khi trả tiền; không vội chuyển cọc theo yêu cầu ngoài kênh chính thức.",
+    "source_url": "https://consumer.ftc.gov/articles/buying-online-marketplace",
+    "keywords": [
+      "đặt cọc",
+      "tiền cọc",
+      "chuyển cọc",
+      "giữ hàng",
+      "giữ đơn",
+      "mua hàng",
+      "chốt đơn"
+    ]
+  },
+  {
+    "pattern_id": "time_pressure",
+    "title": "Tạo áp lực thời gian",
+    "summary": "Yêu cầu hành động tức thì có thể ngăn bạn kiểm tra thông tin độc lập. Dừng lại và tự xác minh.",
+    "source_url": "https://consumer.ftc.gov/articles/how-avoid-scam",
+    "keywords": [
+      "chuyển ngay",
+      "chuyển tiền ngay",
+      "chỉ còn",
+      "gấp",
+      "hết hạn",
+      "trong 5 phút",
+      "ngay lập tức",
+      "giữ bí mật"
+    ]
+  },
+  {
+    "pattern_id": "family_impersonation",
+    "title": "Giả danh người thân cần tiền",
+    "summary": "Người tự xưng là người thân có thể kể tình huống khẩn cấp. Gọi lại số đã biết để xác minh trước khi gửi tiền.",
+    "source_url": "https://consumer.ftc.gov/articles/scammers-use-fake-emergencies-steal-your-money",
+    "keywords": [
+      "con đây",
+      "mẹ ơi",
+      "ba ơi",
+      "bố ơi",
+      "số mới",
+      "đổi số",
+      "tai nạn",
+      "cấp cứu",
+      "người thân"
+    ]
+  },
+  {
+    "pattern_id": "mistaken_transfer",
+    "title": "Yêu cầu hoàn tiền chuyển nhầm",
+    "summary": "Không tự chuyển trả vào tài khoản khác theo lời người lạ. Kiểm tra giao dịch trong ứng dụng và liên hệ kênh hỗ trợ chính thức.",
+    "source_url": "https://www.momo.vn/blog/nhan-nguoi-nhan-c198dt2858",
+    "keywords": [
+      "chuyển nhầm",
+      "chuyển trả",
+      "hoàn tiền",
+      "trả lại tiền",
+      "sai nội dung",
+      "tài khoản khác"
+    ]
+  },
+  {
+    "pattern_id": "otp_phishing",
+    "title": "Mạo danh và yêu cầu thông tin bảo mật",
+    "summary": "Không chia sẻ OTP, mật khẩu hoặc nhập thông tin tài khoản qua liên kết không rõ nguồn gốc. Mở ứng dụng chính thức để kiểm tra.",
+    "source_url": "https://www.momo.vn/hoi-dap/nhan-biet-dau-hieu-lua-dao-nhu-the-nao",
+    "keywords": [
+      "otp",
+      "mã xác thực",
+      "mã pin",
+      "mật khẩu",
+      "link đăng nhập",
+      "link xác minh",
+      "đăng nhập để nhận tiền"
+    ]
+  }
+]
