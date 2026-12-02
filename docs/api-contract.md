@@ -74,14 +74,8 @@ Response: {"status":"mismatch","mismatches":[{"field":"amount_vnd","expected":50
 Status: match, mismatch, insufficient_context. Match is not proof of safety. Positive integer VND amounts; normalize whitespace/case; do not equate distinct recipients. Unknown/expired intent must fail safely.
 
 ### Integration sandbox (simulation only)
-POST /sandbox/session — create an opaque server-issued session; response {"session_id":"opaque-id"}.
-POST /sandbox/consent
-Request: {"session_id":"opaque-id","participant":"buyer","granted":true}
-Response: {"mode":"limited","both_granted":false}
-The buyer and seller are simulated. Consent applies to a single session. When both participants grant consent, the response is `{"mode":"full","both_granted":true}`. Revoking either grant restores Limited Mode and blocks subsequent sandbox analysis requests. A model request already in progress may finish processing. The API discards its result after a revocation, even if consent is granted again before the result arrives. The UI clears private results and resets consent if the transcript changes. The seller preview clears private results, payment details and assistive announcements. Both roles are simulated in a single browser.
+The single-browser simulator creates a session with `POST /sandbox/session` and JSON field `scope_digest` (lowercase SHA-256 of the exact UTF-8 transcript). The response contains `session_id`, independent `buyer_token` and `seller_token` capabilities, the policy version and purpose. Keep tokens in memory. The simulator controls both roles for demonstration.
 
-POST /sandbox/analyze
-Request: {"session_id":"opaque-id","transcript":"synthetic dialogue"}
-Response: existing analysis schema only when both granted; otherwise HTTP 403 detail.code=consent_required. Server checks before invoking model. Limited mode never sends transcript to AI; use intent/payment checks only. Results stay in initiating private view; no simulated counterpart access. Do not use real personal data.
+Each `POST /sandbox/consent` sends `session_id`, the participant’s `role_token`, `participant` and boolean `granted`. The server timestamps decisions. Only the buyer token can call `POST /sandbox/analyze` with the exact agreed transcript after both grants. Wrong role, changed scope or missing consent returns 403. Revocation discards pending results. Results are returned directly to the requester. `POST /sandbox/reset` takes the session ID and buyer token and deletes the session. Expired or deleted sessions return 404.
 
-Use existing error format: 422 invalid input, 403 consent required, 404 unknown/expired session or intent, 503 unavailable. Short-lived in-memory state acceptable for single-service MVP; no raw transcript logs or persistence. Clearly label simulation; no actual payment or MoMo integration.
+Payment checks work independently of chat permissions. Public POST quotas per client address per minute are 12 combined analysis requests and 120 other supported actions. Exhaustion returns HTTP 429 with `Retry-After`. State and quotas are per service process.

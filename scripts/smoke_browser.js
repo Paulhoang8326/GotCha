@@ -1,0 +1,63 @@
+async page => {
+  const id = name => page.locator("#" + name);
+  const check = (value,msg) => {if (!value) throw Error(msg);};
+  const posts = [];
+  page.on("request", r => {if (r.method() === "POST") posts.push(new URL(r.url()).pathname);});
+  const errors=[];
+  page.on("pageerror", e => errors.push(String(e)));
+  const screenshot = name => page.screenshot({path:"docs/screenshots/" + name + ".png",fullPage:true});
+  await page.reload();
+  await page.setViewportSize({width:1280,height:900});
+  await screenshot("conversation-desktop");
+  await page.getByRole("button",{name:"Đặt cọc gấp"}).click();
+  check(await id("primary-action").isDisabled(),"web permission");
+  await id("web-opt-in").check();
+  await id("primary-action").click();
+  await page.locator(".source-link").first().waitFor();
+  await page.locator(".evidence summary").first().click();
+  check((await page.locator("blockquote").first().innerText()).includes("500.000"),"quote");
+  await page.getByRole("button",{name:"Dùng gợi ý để kiểm tra thanh toán"}).click();
+  check(await id("intent-amount").inputValue() === "500000", "amount extracted from quoted evidence");
+  check(await id("check-payment").isDisabled(),"suggestion requires confirmation");
+  const demo = async () => {
+    await id("payment-example").click();
+    await page.locator("#intent-form button").click();
+    const res = page.waitForResponse(r => r.url().endsWith("/payment/check"));
+    await id("check-payment").click();
+    const body = await (await res).json();
+    check(body.status==="mismatch" && body.recommended_action==="pause" && body.mismatches[0].expected===500000 && body.mismatches[0].actual===5000000,"mismatch");
+    await id("payment-result").waitFor();
+  };
+  await demo();
+  await screenshot("payment-desktop");
+  await id("mode-sandbox").click();
+  await page.setViewportSize({width:390,height:844});
+  for(const kind of ["new","refund","normal"]){
+    await id("new-recipient").selectOption(kind);
+    check((await id("trigger-warning").isVisible()) === (kind!=="normal"),"trigger");
+  }
+  await id("buyer-consent").check();
+  await id("view-seller").click();
+  await id("seller-consent").check();
+  await id("view-buyer").click();
+  await id("primary-action").click();
+  await page.locator(".source-link").first().waitFor();
+  await screenshot("sandbox-mobile");
+  await id("open-checkpoint").click();
+  await demo();
+  await id("view-seller").click();
+  check(!(await id("payment-card").isVisible()) && !(await id("result-card").isVisible()) && !(await id("actual-amount").inputValue()) && !(await id("result-content").textContent()),"seller privacy");
+  await id("seller-consent").uncheck();
+  await id("view-buyer").click();
+  check(await id("primary-action").isDisabled(),"revoked");
+  await id("open-checkpoint").click();
+  await demo();
+  check(posts.filter(p=>p==="/sandbox/analyze").length===1,"limited mode");
+  await page.setViewportSize({width:320,height:740});
+  check(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),"mobile overflow");
+  await id("mode-web").click();
+  await page.setViewportSize({width:390,height:844});
+  await screenshot("conversation-mobile");
+  check(errors.length===0, errors.join(","));
+  return "PASS two entry points, three triggers, consent, evidence, sources, suggestion, mismatch, privacy, revocation, limited payment and mobile width";
+}

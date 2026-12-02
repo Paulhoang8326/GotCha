@@ -1,3 +1,4 @@
+from hashlib import sha256
 from fastapi.testclient import TestClient
 
 from ai.api import create_app
@@ -49,12 +50,12 @@ def test_both_entry_points_share_curated_context_and_redaction():
     assert provider.calls[0][1]
     assert "alice@example.com" not in provider.calls[0][0][0].text
     assert "alice@example.com" not in body["timeline"][0]["evidence"][0]["quote"]
-    session = client.post("/sandbox/session").json()["session_id"]
-    request = {"session_id": session, "transcript": text}
+    session = client.post("/sandbox/session", json={"scope_digest": sha256(text.encode()).hexdigest()}).json()
+    request = {"session_id": session["session_id"], "role_token": session["buyer_token"], "transcript": text}
     assert client.post("/sandbox/analyze", json=request).status_code == 403
     assert len(provider.calls) == 1
     for participant in ("buyer", "seller"):
-        assert client.post("/sandbox/consent", json={"session_id": session, "participant": participant, "granted": True}).status_code == 200
+        assert client.post("/sandbox/consent", json={"session_id": session["session_id"], "role_token": session[participant + "_token"], "participant": participant, "granted": True}).status_code == 200
     protected = client.post("/sandbox/analyze", json=request)
     assert protected.status_code == 200
     assert protected.json()["similar_patterns"] == body["similar_patterns"]
