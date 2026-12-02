@@ -1,11 +1,13 @@
-# ScamJourney
+# Gotcha!
 
 AI-powered financial scam prevention assistant.
 
 ## MVP
 
-- Paste a Vietnamese conversation or select a synthetic example.
-- Review contextual signals, a timeline with source messages and suggested verification steps.
+- Gotcha Web: paste an authorized, anonymized Vietnamese conversation or select a synthetic example; consent explicitly before real AI analysis.
+- Review contextual signals, evidence, suggested verification steps and sourced similar scam patterns.
+- Confirm payment intent and compare a proposed payment using deterministic rules.
+- Integration Sandbox: synthetic editable conversation, simulated dual consent, private buyer view, new-recipient prompt and payment checkpoint. Limited Mode does not send chat to AI. No real MoMo integration or transfers.
 
 Warnings are advisory, not proof of fraud. No real payments or messaging-account access. Use synthetic or anonymized data only; do not commit private conversations or credentials.
 
@@ -18,7 +20,7 @@ python -m pip install -r requirements-ai.txt
 python -m uvicorn ai.api:app --env-file .env --host 127.0.0.1 --port 8000
 ```
 
-Copy `.env.example` to `.env` and set `GEMINI_API_KEY` and `GEMINI_MODEL`. Open [ScamJourney](http://127.0.0.1:8000/) after starting the server. The interactive API reference is at [OpenAPI docs](http://127.0.0.1:8000/docs).
+Copy `.env.example` to `.env` and set `GEMINI_API_KEY` and `GEMINI_MODEL`. Open [Gotcha!](http://127.0.0.1:8000/) after starting the server. The interactive API reference is at [OpenAPI docs](http://127.0.0.1:8000/docs).
 
 The configured AI provider receives the text you submit for analysis. Use synthetic or anonymized input. Remove account numbers, private identification details, codes and passwords before submitting.
 
