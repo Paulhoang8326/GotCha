@@ -242,3 +242,53 @@ textarea:focus { border-color: #8c77c6; outline: 3px solid #e7dffc; outline-offs
 .secondary-button[aria-pressed="true"] { border-color: #8575b7; background: #eee9fa; }
 @media (max-width: 760px) { .entry-card,.sandbox-grid,.payment-grid { grid-template-columns: 1fr; } }
 @media (max-width: 420px) { .entry-buttons { grid-template-columns: 1fr; } }
+
+/* A printed payment slip anchors all three workspaces. */
+:root { --ink:#123b34; --accent:#00664f; --accent-dark:#004c3c; --muted:#52675e; --line:#cbd5ca; --canvas:#f5f5ec; background:var(--canvas); }
+body { color:var(--ink); font-family:Inter,"Segoe UI",sans-serif; }
+.page-width { width:min(66rem,calc(100% - 3rem)); }
+.mast { border-bottom:1px solid var(--line); }
+.mast .page-width { display:flex; justify-content:space-between; align-items:center; min-height:4.5rem; }
+.mast .page-width > span { font-size:.9rem; }
+.wordmark { font-weight:850; font-size:2.15rem; letter-spacing:-.08em; }
+.wordmark span { color:#bc4c2d; }
+.workspace { display:block; margin:0 auto; padding:0; }
+.intro { margin:2rem 0; padding:clamp(1.5rem,5vw,4rem); background:#dfe9d3; border-radius:1.1rem; display:grid; grid-template-columns:1.5fr 1fr; align-items:center; gap:2rem; }
+.intro h1 { font-size:clamp(2.3rem,5vw,4.6rem); line-height:1.08; letter-spacing:-.055em; }
+.intro h1 em { color:#00694e; font-family:"Times New Roman",serif; letter-spacing:normal; font-weight:500; }
+.intro p { max-width:31rem; line-height:1.6; margin-top:1rem; }
+.receipt { background:#fffdf5; padding:1.5rem; max-width:20rem; width:100%; justify-self:end; border-bottom:4px double #b5bca7; box-shadow:5px 6px 0 #b6c8ae; transform:rotate(2deg); }
+.receipt > span { display:block; font:italic 1.3rem Georgia,serif; padding-bottom:1rem; border-bottom:1px dashed #919e91; }
+.receipt div { display:flex; justify-content:space-between; gap:1rem; margin:1rem 0; }
+.receipt strong { color:#a43e26; }
+.receipt button { width:100%; display:flex; justify-content:space-between; border:0; border-top:1px dashed #919e91; padding:.8rem 0 0; background:transparent; color:var(--accent); font-weight:700; }
+.route-nav { display:flex; border-bottom:2px solid var(--line); gap:.5rem; }
+.route-nav button { background:none; border:0; color:var(--muted); padding:1rem; font-weight:650; border-bottom:3px solid transparent; }
+.route-nav button[aria-pressed=true] { color:var(--accent-dark); border-color:var(--accent); }
+.card { padding:clamp(1rem,4vw,2.8rem) 0; background:transparent; border:0; border-radius:0; box-shadow:none; }
+.input-card,.result-card,.payment-card,.sandbox-card { max-width:54rem; margin:auto; }
+.result-card { min-height:0; border-top:1px solid var(--line); }
+.card-heading h2,.sandbox-card h2,.payment-card h2 { font-size:clamp(1.55rem,3vw,2.2rem); }
+.card-icon { display:none; }
+textarea,.payment-grid input,select { font-size:1rem; border:1px solid #899b8e; background:#fffef9; border-radius:.5rem; color:var(--ink); }
+select { width:100%; min-height:2.75rem; padding:.5rem; }
+.secondary-button,.sample-button,.quiet-button { min-height:2.75rem; color:var(--accent-dark); }
+.primary-button { font-size:1rem; }
+button:active:not(:disabled) { transform:translateY(1px); }
+.payment-grid > form,.sandbox-grid > div { border:0; border-top:1px solid var(--line); border-radius:0; padding:1rem 0; }
+.payment-grid,.sandbox-grid { gap:1.75rem; }
+.payment-grid fieldset { border:0; padding:0; margin:0; min-width:0; }
+.chat-bubbles { background:#e5ecdf; padding:1rem; display:grid; gap:.6rem; border-radius:.75rem; margin:1rem 0; }
+.bubble { width:fit-content; max-width:85%; background:white; border-radius:1rem 1rem 1rem .2rem; padding:.65rem 1rem; overflow-wrap:anywhere; }
+.bubble:nth-child(odd) { justify-self:end; background:#d0e4d4; border-radius:1rem 1rem .2rem 1rem; }
+.footer { border-top:1px solid var(--line); margin-top:2rem; }
+@media(max-width:650px) {
+ .page-width { width:calc(100% - 2rem); }
+ .intro { grid-template-columns:1fr; margin:1rem 0; gap:1rem; }
+ .receipt { transform:none; max-width:none; padding:1rem; }
+ .receipt div { margin:.5rem 0; }
+ .route-nav { gap:0; }
+ .route-nav button { flex:1; padding:.65rem .2rem; }
+ .mast .page-width > span { max-width:10rem; text-align:right; }
+ .sandbox-grid,.payment-grid { grid-template-columns:1fr; gap:.7rem; }
+}

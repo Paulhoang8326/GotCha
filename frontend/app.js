@@ -91,7 +91,8 @@ let currentRequest = null;
 let resultState = "empty";
 let mode = "web";
 let view = "buyer";
-let sessionId = null;
+let session = null;
+let paymentOpen = false;
 let consentFull = false;
 let guardianBusy = false;
 let intentId = null;
@@ -115,6 +116,7 @@ function showInputError(message = "") {
 
 function showResult(state) {
   resultState = state;
+  resultCard.hidden = state === "empty" || mode === "payment" || view === "seller";
   ["empty", "loading", "error", "content"].forEach((name) => {
     get(`result-${name}`).hidden = name !== state;
   });
@@ -141,6 +143,14 @@ function refreshControls() {
     button.disabled = busy || view === "seller";
   });
   updateGuardianControls();
+  get("draft-fields").disabled = busy || !intentId || view === "seller";
+  get("mode-payment").disabled = busy;
+  get("hero-demo").disabled = busy;
+  get("purpose-type").disabled = busy || view === "seller";
+  if (mode === "sandbox") {
+    const bubbles = nonblankLines(transcript.value).map(line => make("p", "bubble", line));
+    get("chat-bubbles").replaceChildren(...bubbles);
+  }
 }
 
 transcript.addEventListener("input", () => {
@@ -325,13 +335,32 @@ function renderAnalysis(data) {
     return entry;
   });
   resultContent.append(resultSection("Kịch bản tương tự (tham khảo, không phải bằng chứng)", patternItems, "signals", "Chưa tìm thấy mẫu phù hợp trong danh mục."));
+  const paymentEvent = data.timeline.find(event => event.phase === "payment_request" && event.evidence?.length);
+  if (paymentEvent) {
+    const source = paymentEvent.evidence[0];
+    const suggestion = make("button", "secondary-button", "Dùng gợi ý để kiểm tra thanh toán");
+    suggestion.type = "button";
+    suggestion.addEventListener("click", () => {
+      if (mode === "web") setMode("payment");
+      paymentOpen = true;
+      get("payment-card").hidden = false;
+      resetIntent();
+      get("intent-purpose").value = paymentEvent.description.slice(0, 200);
+      const amount = source.quote.match(/(?:^|\s)(\d{1,3}(?:[., ]\d{3})+|\d+)\s*(?:đồng|vnd|₫|đ)(?!\p{L})/iu);
+      get("intent-amount").value = amount ? amount[1].replace(/\D/g, "") : "";
+      get("verify-question").textContent = "Gợi ý từ lời nhắn " + source.message_id + ". Hãy kiểm tra và xác nhận lại từng trường.";
+      refreshControls();
+      get("intent-purpose").focus();
+    });
+    resultContent.append(suggestion);
+  }
   return heading;
 }
 
 async function analyze() {
   if (currentRequest || guardianBusy || view === "seller") return;
   if (mode === "web" && !get("web-opt-in").checked) { showInputError("Hãy xác nhận quyền xử lý nội dung đã ẩn danh."); return; }
-  if (mode === "sandbox" && (!consentFull || !sessionId)) { showInputError("Limited Mode: không gửi hội thoại tới AI. Bạn vẫn có thể kiểm tra giao dịch."); return; }
+  if (mode === "sandbox" && (!consentFull || !session)) { showInputError("Limited Mode: không gửi hội thoại tới AI. Bạn vẫn có thể kiểm tra giao dịch."); return; }
   showInputError();
   const value = transcript.value.trim();
   const validationError = validateTranscript(value);
@@ -345,7 +374,7 @@ async function analyze() {
   announce("Đang phân tích hội thoại.");
   try {
     const response = mode === "sandbox"
-      ? await postJson("/sandbox/analyze", { session_id: sessionId, transcript: value }, request.controller.signal)
+      ? await postJson("/sandbox/analyze", { session_id: session.session_id, role_token: session.buyer_token, transcript: value }, request.controller.signal)
       : await postJson("/analyze", { transcript: value }, request.controller.signal);
     if (currentRequest !== request) return;
     const heading = renderAnalysis(response);
@@ -389,6 +418,8 @@ const paymentFields = ["intent-purpose", "intent-amount", "intent-recipient", "a
 function updateGuardianControls() {
   const busy = Boolean(currentRequest) || guardianBusy;
   guardianIds.forEach(id => { get(id).disabled = busy; });
+  get("buyer-consent").disabled = busy || view !== "buyer";
+  get("seller-consent").disabled = busy || view !== "seller";
   get("web-opt-in").disabled = busy;
   get("clear-input").disabled = guardianBusy || view === "seller" || (!currentRequest && !transcript.value && resultState === "empty");
   get("open-checkpoint").disabled = busy || view === "seller";
@@ -403,7 +434,11 @@ function displayConsent() {
 }
 
 function invalidateConsent() {
-  sessionId = null;
+  const previous = session;
+  session = null;
+  if (previous) guardianRequest("/sandbox/reset", {
+    session_id: previous.session_id, role_token: previous.buyer_token,
+  }).catch(() => sandboxError("Chưa xác nhận được việc đóng phiên trên máy chủ. Phiên sẽ hết hạn sau 15 phút."));
   consentFull = false;
   get("buyer-consent").checked = false;
   get("seller-consent").checked = false;
@@ -425,17 +460,20 @@ function resetIntent() {
 }
 
 function resetPayment() {
+  get("purpose-type").value = "";
+  get("verify-question").textContent = "";
   paymentFields.forEach(id => { get(id).value = ""; });
   resetIntent();
 }
 
 function setView(next) {
   view = next;
+  document.querySelector(".input-card").hidden = view === "seller" || mode === "payment";
   get("view-buyer").setAttribute("aria-pressed", String(view === "buyer"));
   get("view-seller").setAttribute("aria-pressed", String(view === "seller"));
   get("counterpart-note").hidden = view !== "seller";
   get("result-card").hidden = view === "seller";
-  get("payment-card").hidden = view === "seller";
+  get("payment-card").hidden = view === "seller" || !paymentOpen;
   showResult("empty");
   if (view === "seller") resetPayment();
   get("primary-action").hidden = view === "seller";
@@ -445,6 +483,9 @@ function setView(next) {
 function setMode(next) {
   if (guardianBusy || currentRequest || mode === next) return;
   mode = next;
+  paymentOpen = next === "payment";
+  document.querySelector(".input-card").hidden = next === "payment";
+  get("mode-payment").setAttribute("aria-pressed", String(next === "payment"));
   get("mode-web").classList.toggle("active", mode === "web");
   get("mode-sandbox").classList.toggle("active", mode === "sandbox");
   get("mode-web").setAttribute("aria-pressed", String(mode === "web"));
@@ -455,7 +496,7 @@ function setMode(next) {
   invalidateConsent();
   resetPayment();
   get("sandbox-error").hidden = true;
-  get("new-recipient").checked = false;
+  get("new-recipient").value = "normal";
   get("trigger-warning").hidden = true;
   transcript.value = mode === "sandbox" ? samples.deposit.join("\n") : "";
   showInputError();
@@ -488,8 +529,15 @@ function sandboxError(message) {
 async function changeConsent(participant, granted) {
   await withGuardian(async () => {
     sandboxError("");
-    if (!sessionId) sessionId = (await guardianRequest("/sandbox/session", {})).session_id;
-    const data = await guardianRequest("/sandbox/consent", { session_id: sessionId, participant, granted });
+    if (!session) {
+      const bytes = new TextEncoder().encode(transcript.value.trim());
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      const scope_digest = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+      session = await guardianRequest("/sandbox/session", {scope_digest});
+    }
+    const data = await guardianRequest("/sandbox/consent", {
+      session_id: session.session_id, role_token: session[participant + "_token"], participant, granted,
+    });
     consentFull = data.both_granted === true;
     displayConsent();
     if (!consentFull) showResult("empty");
@@ -503,20 +551,28 @@ get("view-buyer").addEventListener("click", () => setView("buyer"));
 get("view-seller").addEventListener("click", () => setView("seller"));
 get("buyer-consent").addEventListener("change", e => void changeConsent("buyer", e.target.checked));
 get("seller-consent").addEventListener("change", e => void changeConsent("seller", e.target.checked));
-get("new-recipient").addEventListener("change", e => { get("trigger-warning").hidden = !e.target.checked; });
+get("new-recipient").addEventListener("change", e => {
+  const warnings = {new: "Người nhận mới. Hãy đối chiếu tên và mục đích trước khi chuyển.",
+    refund: "Có yêu cầu chuyển trả. Hãy kiểm tra tiền đã vào tài khoản và liên hệ hỗ trợ chính thức."};
+  const message = warnings[e.target.value];
+  get("trigger-warning").textContent = message || "";
+  get("trigger-warning").hidden = !message;
+});
 get("open-checkpoint").addEventListener("click", () => {
-  get("trigger-warning").hidden = !get("new-recipient").checked;
+  paymentOpen = true;
+  get("payment-card").hidden = false;
   get("payment-title").focus();
   get("payment-card").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 get("reset-sandbox").addEventListener("click", () => {
   invalidateConsent(); resetPayment(); sandboxError("");
-  get("new-recipient").checked = false; get("trigger-warning").hidden = true;
+  get("new-recipient").value = "normal"; get("trigger-warning").hidden = true;
   transcript.value = samples.deposit.join("\n"); setView("buyer");
 });
 
 get("payment-example").addEventListener("click", () => {
-  resetIntent();
+  get("purpose-type").value = "Mua hàng";
+  get("purpose-type").dispatchEvent(new Event("change"));
   get("intent-purpose").value = get("actual-purpose").value = "Đặt cọc mua hàng";
   get("intent-recipient").value = get("actual-recipient").value = "shop-a";
   get("intent-amount").value = "500000";
@@ -580,6 +636,30 @@ get("payment-form").addEventListener("submit", e => {
 });
 get("action-verify").addEventListener("click", () => { get("payment-action-note").textContent = "Hãy tự mở ứng dụng/kênh chính thức hoặc gọi số đã lưu để đối chiếu người nhận. Không dùng liên kết do người lạ gửi."; });
 get("action-correct").addEventListener("click", () => { get("payment-action-note").textContent = "Sửa thông tin giao dịch rồi kiểm tra lại."; get("actual-amount").focus(); });
-get("action-stop").addEventListener("click", () => { resetPayment(); get("payment-action-note").textContent = "Đã dừng luồng giao dịch mô phỏng. Không có tiền được chuyển."; });
+get("action-stop").addEventListener("click", () => { resetPayment(); refreshControls(); get("payment-action-note").textContent = "Đã dừng luồng giao dịch mô phỏng. Không có tiền được chuyển."; });
 
 refreshControls();
+
+get("mode-payment").addEventListener("click", () => setMode("payment"));
+get("hero-demo").addEventListener("click", () => {
+  setMode("payment");
+  get("payment-example").click();
+  get("intent-purpose").focus();
+});
+get("purpose-type").addEventListener("change", event => {
+  const questions = {"Mua hàng": "Bạn đã đối chiếu người bán và điều kiện hoàn cọc chưa?",
+    "Vay mượn": "Bạn đã gọi lại số quen thuộc để xác minh người vay chưa?",
+    "Nhận thưởng": "Đơn vị tổ chức có xác nhận khoản phí qua kênh chính thức không?",
+    "Đầu tư": "Bạn đã xác minh đơn vị nhận tiền và rủi ro mất vốn chưa?",
+    "Chuyển trả": "Khoản tiền đã vào tài khoản chưa? Ngân hàng hướng dẫn hoàn trả thế nào?",
+    "Khác": "Bạn đã xác nhận người nhận và lý do chuyển qua kênh độc lập chưa?"};
+  resetIntent();
+  get("intent-purpose").value = event.target.value;
+  get("verify-question").textContent = questions[event.target.value] || "";
+  refreshControls();
+});
+get("action-continue").addEventListener("click", () => {
+  resetPayment();
+  get("payment-action-note").textContent = "Đã kết thúc bước mô phỏng. Hãy xác minh độc lập trước khi thanh toán thật.";
+  refreshControls();
+});
