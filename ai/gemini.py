@@ -69,9 +69,12 @@ class GeminiProvider:
         return cls(api_key=os.environ.get("GEMINI_API_KEY", ""), model=os.environ.get("GEMINI_MODEL", ""))
 
     def complete(self, messages: Sequence[Message]) -> object:
+        return self.complete_with_context(messages, "")
+
+    def complete_with_context(self, messages: Sequence[Message], context: str) -> object:
         transcript = {"messages": [message.model_dump(mode="json", exclude_none=True) for message in messages]}
         return self._generate_json(
-            system_instruction=SYSTEM_PROMPT,
+            system_instruction=SYSTEM_PROMPT + context,
             parts=[{"text": json.dumps(transcript, ensure_ascii=False)}],
             schema=RawAnalysis.model_json_schema(),
         )
