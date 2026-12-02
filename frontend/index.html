@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#161629">
   <meta name="description" content="Phân tích dấu hiệu rủi ro theo diễn biến hội thoại và kiểm tra trước khi chuyển tiền.">
-  <title>ScamJourney — Kiểm tra hội thoại trước khi chuyển tiền</title>
+  <title>Gotcha! — Kiểm tra hội thoại trước khi chuyển tiền</title>
   <link rel="stylesheet" href="/assets/app.css">
   <script src="/assets/app.js" defer></script>
 </head>
@@ -14,9 +14,9 @@
   <header class="hero" id="top">
     <div class="page-width">
       <div class="topbar">
-        <a class="brand" href="#top" aria-label="ScamJourney, đầu trang">
+        <a class="brand" href="#top" aria-label="Gotcha!, đầu trang">
           <span class="brand-mark" aria-hidden="true"><span class="icon icon-shield"></span></span>
-          <span>Scam<span class="brand-accent">Journey</span></span>
+          <span>Gotcha<span class="brand-accent">!</span></span>
         </a>
         <a class="topbar-link" href="#workspace">Dùng thử</a>
       </div>
@@ -41,6 +41,27 @@
   </header>
 
   <main id="workspace" class="page-width workspace">
+    <section class="card entry-card" aria-label="Chọn trải nghiệm">
+      <div><span class="eyebrow">PAYMENT GUARDIAN</span><h2>Chọn cách bạn muốn được bảo vệ</h2><p>Proactive without being intrusive.</p></div>
+      <div class="entry-buttons">
+        <button type="button" class="entry-button active" id="mode-web" aria-pressed="true"><strong>Gotcha Web</strong><small>Kiểm tra tình huống thực tế · AI trực tiếp</small></button>
+        <button type="button" class="entry-button" id="mode-sandbox" aria-pressed="false"><strong>Integration Sandbox</strong><small>Minh họa tích hợp MoMo · mô phỏng</small></button>
+      </div>
+    </section>
+    <section class="card sandbox-card" id="sandbox-controls" hidden aria-labelledby="sandbox-title">
+      <div class="section-kicker">MÔ PHỎNG · KHÔNG KẾT NỐI MOMO THẬT</div>
+      <h2 id="sandbox-title">Private @Gotcha</h2>
+      <p>Hội thoại tổng hợp có thể sửa. Không nhập thông tin thật. Hai bên đồng ý trước khi AI đọc hội thoại.</p>
+      <div class="sandbox-grid">
+        <div><h3>Góc nhìn</h3><div class="sample-buttons"><button type="button" id="view-buyer" class="secondary-button" aria-pressed="true">Người mua (riêng tư)</button><button type="button" id="view-seller" class="secondary-button" aria-pressed="false">Người bán</button></div></div>
+        <div><h3>Dual Consent</h3><label class="check-line"><input id="buyer-consent" type="checkbox"> Người mua đồng ý</label><label class="check-line"><input id="seller-consent" type="checkbox"> Người bán đồng ý</label><p id="consent-status" class="mode-note" role="status">Limited Mode · Không gửi chat tới AI</p></div>
+        <div><h3>Smart Trigger</h3><label class="check-line"><input id="new-recipient" type="checkbox"> Người nhận mới (mô phỏng)</label><div id="trigger-warning" class="notice warning-notice" hidden>Đây là người nhận mới. Gotcha đề nghị kiểm tra ý định trước khi chuyển tiền.</div><button type="button" id="open-checkpoint" class="secondary-button">Chuẩn bị chuyển tiền</button></div>
+      </div>
+      <p id="sandbox-error" class="notice error-notice" role="alert" hidden></p>
+      <p id="counterpart-note" class="notice mode-note" hidden>Góc nhìn người bán: không hiển thị kết quả riêng tư, ý định hoặc chi tiết kiểm tra giao dịch của người mua.</p>
+      <button type="button" id="reset-sandbox" class="quiet-button">Phiên mô phỏng mới</button>
+    </section>
+
     <section class="card input-card" aria-labelledby="input-title">
       <div class="card-heading">
         <div class="card-icon input-icon" aria-hidden="true"><span class="icon icon-chat"></span></div>
@@ -61,6 +82,9 @@
         <div class="samples">
           <p class="field-label">Thử hội thoại mẫu</p>
           <div class="sample-buttons">
+            <button type="button" class="sample-button" data-sample="deposit">Đặt cọc gấp</button>
+            <button type="button" class="sample-button" data-sample="family">Giả danh người thân</button>
+            <button type="button" class="sample-button" data-sample="refund">Chuyển nhầm</button>
             <button type="button" class="sample-button" data-sample="recipient">Đổi người nhận</button>
             <button type="button" class="sample-button" data-sample="confirmed">Đã đối chiếu</button>
             <button type="button" class="sample-button" data-sample="incomplete">Thiếu bối cảnh</button>
@@ -68,12 +92,13 @@
         </div>
       </div>
 
+      <label class="check-line" id="web-permission"><input type="checkbox" id="web-opt-in"> Tôi đã ẩn danh nội dung và được phép gửi để AI phân tích.</label>
       <p class="notice error-notice" id="input-error" role="alert" hidden></p>
       <button class="primary-button" type="button" id="primary-action" disabled>
         <span class="button-spinner" aria-hidden="true" hidden></span>
         <span id="primary-label">Phân tích hội thoại</span>
       </button>
-      <p class="privacy-note"><span class="icon icon-lock" aria-hidden="true"></span><span>Hãy che mã xác thực và thông tin cá nhân. Văn bản được gửi đến dịch vụ AI khi bạn chọn phân tích.</span></p>
+      <p class="privacy-note"><span class="icon icon-lock" aria-hidden="true"></span><span>Hãy che mã xác thực và thông tin cá nhân. Khi bạn chọn phân tích, Gotcha gửi văn bản đến Gemini hoặc dịch vụ AI được cấu hình để kiểm tra dấu hiệu rủi ro.</span></p>
     </section>
 
     <section class="card result-card" id="result-card" aria-labelledby="result-title">
@@ -92,7 +117,7 @@
       <div id="result-loading" class="result-placeholder" hidden>
         <div class="result-spinner" aria-hidden="true"></div>
         <h3>Đang phân tích hội thoại</h3>
-        <p>ScamJourney đang đối chiếu các dấu hiệu với tin nhắn nguồn.</p>
+        <p>Gotcha! đang đối chiếu các dấu hiệu với tin nhắn nguồn.</p>
       </div>
       <div id="result-error" class="result-placeholder" hidden>
         <div class="error-mark" aria-hidden="true">!</div>
@@ -103,11 +128,38 @@
       <div id="result-content" class="result-content" hidden></div>
     </section>
 
+    <section class="card payment-card" id="payment-card" aria-labelledby="payment-title">
+      <div class="section-kicker">PAYMENT CHECKPOINT · KHÔNG CHUYỂN TIỀN THẬT</div>
+      <h2 id="payment-title" tabindex="-1">Đối chiếu ý định thanh toán</h2>
+      <p>Ghi nhận điều bạn thực sự muốn thanh toán, rồi kiểm tra thông tin giao dịch dự kiến. Dùng tên người nhận giả định thay cho số tài khoản thật.</p>
+      <button type="button" id="payment-example" class="secondary-button">Điền mẫu 500.000đ → 5.000.000đ</button>
+      <div class="payment-grid">
+        <form id="intent-form">
+          <h3>1. Xác nhận ý định</h3>
+          <label for="intent-purpose">Mục đích</label><input id="intent-purpose" required maxlength="200" placeholder="Đặt cọc mua hàng">
+          <label for="intent-amount">Số tiền (VND)</label><input id="intent-amount" type="number" min="1" max="1000000000000000" step="1" required inputmode="numeric">
+          <label for="intent-recipient">Người nhận dự kiến</label><input id="intent-recipient" required maxlength="200" placeholder="shop-a">
+          <button class="primary-button" type="submit">Xác nhận ý định</button>
+          <p id="intent-status" class="mode-note" role="status">Chưa xác nhận</p>
+        </form>
+        <form id="payment-form">
+          <h3>2. Giao dịch chuẩn bị thực hiện</h3>
+          <label for="actual-purpose">Mục đích giao dịch</label><input id="actual-purpose" maxlength="200">
+          <label for="actual-amount">Số tiền (VND)</label><input id="actual-amount" type="number" min="1" max="1000000000000000" step="1" inputmode="numeric">
+          <label for="actual-recipient">Người nhận</label><input id="actual-recipient" maxlength="200">
+          <button class="primary-button" id="check-payment" type="submit" disabled>Kiểm tra giao dịch</button>
+        </form>
+      </div>
+      <div id="payment-result" class="payment-result" role="status" aria-live="polite" hidden></div>
+      <div id="payment-actions" class="sample-buttons" hidden><button type="button" id="action-verify" class="secondary-button">Xác minh qua kênh chính thức</button><button type="button" id="action-correct" class="secondary-button">Sửa giao dịch</button><button type="button" id="action-stop" class="secondary-button">Dừng giao dịch mô phỏng</button></div>
+      <p id="payment-action-note" class="mode-note" role="status"></p>
+    </section>
+
     <p class="sr-only" id="status-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
   </main>
 
   <footer class="page-width footer">
-    <span>ScamJourney</span>
+    <span>Gotcha!</span>
     <p>Kết quả hỗ trợ xác minh. Hãy kiểm tra qua kênh chính thức trước khi chuyển tiền.</p>
   </footer>
 </body>

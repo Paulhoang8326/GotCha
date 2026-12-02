@@ -61,7 +61,7 @@ Errors return `{ "detail": { "code": "...", "message": "..." } }`.
 
 ## Gotcha v2.0 payment and sandbox routes
 
-An optional `similar_patterns` array for `/analyze` remains planned. Entries will contain `pattern_id`, `title`, `summary` and `source_url` from curated, sourced JSON. Evaluation cases stay separate from the curated patterns.
+Both `/analyze` and consent-gated `/sandbox/analyze` return `similar_patterns` (possibly empty), with `pattern_id`, `title`, `summary` and `source_url`. Entries are deterministic lexical matches from `ai/scam_patterns.json`; retrieved summaries augment the model prompt, but are not evidence and cannot prove fraud. The 200 evaluation cases remain separate. Before the provider call, best-effort masking removes recognizable email, phone, labelled account numbers and labelled secrets; speaker/timestamp metadata is dropped. Evidence quotes refer to the redacted source text with original message IDs. Users must still anonymize input, as masking is not exhaustive. The web UI requires explicit permission before sending text; sandbox consent controls are simulated, not real user authentication.
 
 ### Intent and payment
 POST /intent/confirm
@@ -78,7 +78,7 @@ POST /sandbox/session — create an opaque server-issued session; response {"ses
 POST /sandbox/consent
 Request: {"session_id":"opaque-id","participant":"buyer","granted":true}
 Response: {"mode":"limited","both_granted":false}
-The buyer and seller are simulated. Consent applies to a single session. When both participants grant consent, the response is `{"mode":"full","both_granted":true}`. Revoking either grant restores Limited Mode and blocks subsequent sandbox analysis requests.
+The buyer and seller are simulated. Consent applies to a single session. When both participants grant consent, the response is `{"mode":"full","both_granted":true}`. Revoking either grant restores Limited Mode and blocks subsequent sandbox analysis requests. A model request already in progress may finish processing. The API discards its result after a revocation, even if consent is granted again before the result arrives. The UI clears private results and resets consent if the transcript changes. The seller preview clears private results, payment details and assistive announcements. Both roles are simulated in a single browser.
 
 POST /sandbox/analyze
 Request: {"session_id":"opaque-id","transcript":"synthetic dialogue"}
