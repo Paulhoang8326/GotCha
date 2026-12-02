@@ -89,7 +89,7 @@ class EphemeralStore:
 
 
 def normalize(value):
-    return " ".join(value.split()).casefold() if isinstance(value, str) else value
+    return " ".join(value.split()).lower() if isinstance(value, str) else value
 
 
 def build_router(analyze_transcript, *, ttl_seconds=900):

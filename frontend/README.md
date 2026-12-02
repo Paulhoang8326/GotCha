@@ -1,8 +1,8 @@
 # Frontend
 
-The Vietnamese interface uses HTML, CSS, and browser JavaScript. Start the FastAPI app as shown in the root README and open its root URL. The same server serves the UI and handles `/analyze` and `/transcribe`.
+The Vietnamese interface uses HTML, CSS, and browser JavaScript. Start the FastAPI app as shown in the root README and open its root URL. The same server serves the UI and handles `/analyze`.
 
-The three built-in examples are synthetic conversations. To test other inputs, paste a transcript or extract text from a supported image or file. Review extracted text before choosing to analyze it.
+The three built-in examples are synthetic conversations. To test other inputs, paste a transcript into the text field.
 
 The hero illustration at `assets/hero.webp` was created with built-in OpenAI ImageGen and converted to WebP.
 

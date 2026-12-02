@@ -1,5 +1,8 @@
-from fastapi.testclient import TestClient
+from unittest.mock import Mock
+
 import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from ai.api import create_app
 from ai.guardian import EphemeralStore
@@ -19,9 +22,9 @@ def client():
     return TestClient(create_app(SpyProvider()))
 
 
-def intent(client):
+def intent(client, *, recipient="shop-a"):
     response = client.post("/intent/confirm", json={
-        "purpose": "Đặt cọc", "amount_vnd": 500000, "recipient": "shop-a",
+        "purpose": "Đặt cọc", "amount_vnd": 500000, "recipient": recipient,
     })
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
@@ -55,6 +58,19 @@ def test_match_and_missing_context(client):
     }).json()["status"] == "mismatch"
 
 
+def test_distinct_recipients_are_not_collapsed_by_case_normalization(client):
+    response = client.post("/payment/check", json={
+        "intent_id": intent(client, recipient="shop-ß"),
+        "amount_vnd": 500000, "purpose": "Đặt cọc", "recipient": "shop-ss",
+    })
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "mismatch",
+        "mismatches": [{"field": "recipient", "expected": "shop-ß", "actual": "shop-ss"}],
+        "recommended_action": "pause",
+    }
+
+
 @pytest.mark.parametrize("amount", [0, -1, True, "500000", 2.5])
 def test_strict_amount_validation(client, amount):
     response = client.post("/intent/confirm", json={
@@ -70,36 +86,79 @@ def test_unknown_intent(client):
 def test_expired_state():
     store = EphemeralStore(ttl_seconds=0)
     key = store.create({})
-    from fastapi import HTTPException
     with pytest.raises(HTTPException) as error:
         store.read(key)
     assert error.value.status_code == 404
 
 
-def test_consent_and_revocation():
+def test_full_consent_allows_analysis_in_that_session():
     provider = SpyProvider()
     client = TestClient(create_app(provider))
     key = client.post("/sandbox/session").json()["session_id"]
-    other = client.post("/sandbox/session").json()["session_id"]
-    body = {"session_id": key, "transcript": "A: Xin xác minh."}
-    assert client.post("/sandbox/analyze", json=body).status_code == 403
-    assert provider.calls == 0
-    for participant in ("buyer", "seller"):
-        result = client.post("/sandbox/consent", json={
+    for participant, expected in (
+        ("buyer", {"mode": "limited", "both_granted": False}),
+        ("seller", {"mode": "full", "both_granted": True}),
+    ):
+        response = client.post("/sandbox/consent", json={
             "session_id": key, "participant": participant, "granted": True,
         })
-        assert result.status_code == 200
-        assert result.json()["both_granted"] == (participant == "seller")
-    assert client.post("/sandbox/analyze", json={**body, "session_id": other}).status_code == 403
-    assert provider.calls == 0
-    assert client.post("/sandbox/analyze", json=body).status_code == 200
+        assert response.status_code == 200
+        assert response.json() == expected
+
+    response = client.post("/sandbox/analyze", json={
+        "session_id": key, "transcript": "A: Xin xác minh.",
+    })
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json()["risk_level"] == "no_indicators_found"
     assert provider.calls == 1
-    client.post("/sandbox/consent", json={
+
+
+def test_limited_mode_denial_isolation_and_revocation_skip_provider(monkeypatch):
+    load_provider = Mock(side_effect=AssertionError("Limited Mode must not resolve an AI provider"))
+    monkeypatch.setattr("ai.api.get_analysis_provider", load_provider)
+    client = TestClient(create_app())
+    key = client.post("/sandbox/session").json()["session_id"]
+    other = client.post("/sandbox/session").json()["session_id"]
+    assert key != other
+    body = {"session_id": key, "transcript": "A: Xin xác minh."}
+
+    def assert_denied(session_id):
+        response = client.post("/sandbox/analyze", json={**body, "session_id": session_id})
+        assert response.status_code == 403
+        assert response.json()["detail"]["code"] == "consent_required"
+        assert response.headers["cache-control"] == "no-store"
+        assert body["transcript"] not in response.text
+
+    assert_denied(key)
+    for session_id, participant in ((key, "buyer"), (other, "seller")):
+        response = client.post("/sandbox/consent", json={
+            "session_id": session_id, "participant": participant, "granted": True,
+        })
+        assert response.status_code == 200
+        assert response.json() == {"mode": "limited", "both_granted": False}
+        assert_denied(session_id)
+
+    response = client.post("/sandbox/consent", json={
+        "session_id": key, "participant": "seller", "granted": True,
+    })
+    assert response.json() == {"mode": "full", "both_granted": True}
+    assert_denied(other)
+
+    response = client.post("/sandbox/consent", json={
         "session_id": key, "participant": "buyer", "granted": False,
     })
-    assert client.post("/sandbox/analyze", json=body).status_code == 403
-    assert provider.calls == 1
-    assert client.post("/payment/check", json={"intent_id": intent(client)}).status_code == 200
+    assert response.status_code == 200
+    assert response.json() == {"mode": "limited", "both_granted": False}
+    assert_denied(key)
+
+    response = client.post("/payment/check", json={
+        "intent_id": intent(client), "amount_vnd": 5000000,
+        "purpose": "Đặt cọc", "recipient": "shop-a",
+    })
+    assert response.status_code == 200
+    assert response.json()["recommended_action"] == "pause"
+    load_provider.assert_not_called()
 
 
 def test_unknown_session_and_body_limit(client):
