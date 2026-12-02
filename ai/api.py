@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ai.guardian import build_router
+from ai.knowledge import SimilarPattern, context_prompt, minimize_messages, retrieve_patterns
 from ai.http_limits import LimitInputBody
 from ai.model_config import get_analysis_provider
 from ai.pipeline import analyze_messages
@@ -38,6 +39,7 @@ class TranscriptRequest(BaseModel):
 class AnalyzeResponse(AnalysisResult):
     risk_level: RiskLevel
     recommendations: list[VerificationStep]
+    similar_patterns: list[SimilarPattern] = Field(default_factory=list)
 
 
 def create_app(provider: ChatProvider | None = None) -> FastAPI:
@@ -103,7 +105,9 @@ def create_app(provider: ChatProvider | None = None) -> FastAPI:
             ) from None
 
         model = provider if provider is not None else get_analysis_provider()
-        result = analyze_messages(conversation.messages, model)
+        messages = minimize_messages(conversation.messages)
+        patterns = retrieve_patterns(messages)
+        result = analyze_messages(messages, model, context=context_prompt(patterns))
         assessment = assess_risk(result)
         return AnalyzeResponse(
             status=result.status,
@@ -111,6 +115,7 @@ def create_app(provider: ChatProvider | None = None) -> FastAPI:
             signals=result.signals,
             risk_level=assessment.level,
             recommendations=assessment.recommendations,
+            similar_patterns=patterns,
         )
 
     @app.post("/transcribe", include_in_schema=False)
