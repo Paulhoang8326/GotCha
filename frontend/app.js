@@ -6,6 +6,22 @@ const MAX_LINE_LENGTH = 6_000;
 const REQUEST_TIMEOUT = 75_000;
 
 const samples = {
+  deposit: [
+    "Người mua: Mình muốn mua chiếc máy ảnh, đặt cọc 500.000 đồng nhé?",
+    "Người bán: Đúng rồi. Chuyển cọc ngay giúp mình, chỉ còn 5 phút giữ hàng.",
+    "Người mua: Mình muốn kiểm tra thông tin người nhận trước.",
+    "Người bán: Chuyển ngay đi, không cần hỏi thêm.",
+  ],
+  family: [
+    "Người gửi: Mẹ ơi, con đây, con dùng số mới.",
+    "Người gửi: Con đang cấp cứu, mẹ chuyển tiền gấp giúp con nhé.",
+    "Người nhận: Mẹ sẽ gọi lại số cũ để xác minh.",
+  ],
+  refund: [
+    "Người gửi: Tôi vừa chuyển nhầm tiền cho bạn.",
+    "Người gửi: Chuyển trả ngay vào tài khoản khác mà tôi gửi nhé.",
+    "Người nhận: Tôi sẽ kiểm tra giao dịch và liên hệ hỗ trợ chính thức.",
+  ],
   recipient: [
     "Người mua: Mình đang đối chiếu thông tin chuyển khoản cho đơn đặt nội thất.",
     "Bạn: Tên người nhận có giống trên đơn đã chốt không?",
@@ -73,6 +89,12 @@ const numberFormat = new Intl.NumberFormat("vi-VN");
 
 let currentRequest = null;
 let resultState = "empty";
+let mode = "web";
+let view = "buyer";
+let sessionId = null;
+let consentFull = false;
+let guardianBusy = false;
+let intentId = null;
 
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -105,21 +127,24 @@ function nonblankLines(value) {
 }
 
 function refreshControls() {
-  const busy = Boolean(currentRequest);
+  const busy = Boolean(currentRequest) || guardianBusy;
   const lines = nonblankLines(transcript.value).length;
   get("text-count").textContent = `${numberFormat.format(lines)} dòng · ${numberFormat.format(transcript.value.length)} / 30.000 ký tự`;
-  primaryLabel.textContent = busy ? "Đang phân tích…" : "Phân tích hội thoại";
-  primary.disabled = busy || !lines;
-  primarySpinner.hidden = !busy;
+  primaryLabel.textContent = currentRequest ? "Đang phân tích…" : mode === "sandbox" ? "@Gotcha · Phân tích riêng tư" : "Phân tích hội thoại";
+  primary.disabled = busy || !lines || view === "seller" || (mode === "web" && !get("web-opt-in").checked) || (mode === "sandbox" && !consentFull);
+  primarySpinner.hidden = !currentRequest;
   primary.setAttribute("aria-busy", String(busy));
   clearButton.disabled = !busy && !transcript.value && resultState === "empty";
-  transcript.readOnly = busy;
+  transcript.readOnly = busy || view === "seller";
   sampleButtons.forEach((button) => {
-    button.disabled = busy;
+    button.disabled = busy || view === "seller";
   });
+  updateGuardianControls();
 }
 
 transcript.addEventListener("input", () => {
+  if (mode === "sandbox") invalidateConsent();
+  else get("web-opt-in").checked = false;
   showInputError();
   showResult("empty");
   refreshControls();
@@ -128,6 +153,8 @@ transcript.addEventListener("input", () => {
 sampleButtons.forEach((button) => {
   button.addEventListener("click", () => {
     transcript.value = samples[button.dataset.sample].join("\n");
+    if (mode === "sandbox") invalidateConsent();
+    else get("web-opt-in").checked = false;
     showInputError();
     showResult("empty");
     refreshControls();
@@ -282,11 +309,28 @@ function renderAnalysis(data) {
     resultSection("Dòng thời gian", timeline, "timeline", "Chưa tìm được mốc có đủ thông tin để trình bày."),
     resultSection("Dấu hiệu cần chú ý", signals, "signals", "Chưa ghi nhận dấu hiệu cụ thể trong đoạn hội thoại này."),
   );
+  const patterns = Array.isArray(data.similar_patterns) ? data.similar_patterns : [];
+  const patternItems = patterns.map((pattern) => {
+    const entry = make("li", "finding");
+    entry.append(make("strong", "", String(pattern.title ?? "")), make("p", "", String(pattern.summary ?? "")));
+    try {
+      const url = new URL(pattern.source_url);
+      if (url.protocol === "https:" && ["consumer.ftc.gov", "www.momo.vn"].includes(url.hostname)) {
+        const link = make("a", "source-link", "Nguồn tham khảo · " + url.hostname);
+        link.href = url.href; link.target = "_blank"; link.rel = "noopener noreferrer";
+        entry.append(link);
+      }
+    } catch (_) { /* Do not link untrusted URLs. */ }
+    return entry;
+  });
+  resultContent.append(resultSection("Kịch bản tương tự (tham khảo, không phải bằng chứng)", patternItems, "signals", "Chưa tìm thấy mẫu phù hợp trong danh mục."));
   return heading;
 }
 
 async function analyze() {
-  if (currentRequest) return;
+  if (currentRequest || guardianBusy || view === "seller") return;
+  if (mode === "web" && !get("web-opt-in").checked) { showInputError("Hãy xác nhận quyền xử lý nội dung đã ẩn danh."); return; }
+  if (mode === "sandbox" && (!consentFull || !sessionId)) { showInputError("Limited Mode: không gửi hội thoại tới AI. Bạn vẫn có thể kiểm tra giao dịch."); return; }
   showInputError();
   const value = transcript.value.trim();
   const validationError = validateTranscript(value);
@@ -299,7 +343,9 @@ async function analyze() {
   const request = beginRequest();
   announce("Đang phân tích hội thoại.");
   try {
-    const response = await postJson("/analyze", { transcript: value }, request.controller.signal);
+    const response = mode === "sandbox"
+      ? await postJson("/sandbox/analyze", { session_id: sessionId, transcript: value }, request.controller.signal)
+      : await postJson("/analyze", { transcript: value }, request.controller.signal);
     if (currentRequest !== request) return;
     const heading = renderAnalysis(response);
     showResult("content");
@@ -326,11 +372,213 @@ clearButton.addEventListener("click", () => {
     finishRequest(currentRequest);
   }
   transcript.value = "";
+  if (mode === "sandbox") invalidateConsent();
+  get("web-opt-in").checked = false;
   showInputError();
   showResult("empty");
   refreshControls();
   transcript.focus();
   announce("Đã xóa hội thoại và kết quả.");
 });
+
+
+const guardianIds = ["mode-web", "mode-sandbox", "view-buyer", "view-seller", "buyer-consent", "seller-consent", "new-recipient", "open-checkpoint", "reset-sandbox", "payment-example", "action-verify", "action-correct", "action-stop"];
+const paymentFields = ["intent-purpose", "intent-amount", "intent-recipient", "actual-purpose", "actual-amount", "actual-recipient"];
+
+function updateGuardianControls() {
+  const busy = Boolean(currentRequest) || guardianBusy;
+  guardianIds.forEach(id => { get(id).disabled = busy; });
+  get("web-opt-in").disabled = busy;
+  get("clear-input").disabled = guardianBusy || view === "seller" || (!currentRequest && !transcript.value && resultState === "empty");
+  get("open-checkpoint").disabled = busy || view === "seller";
+  get("new-recipient").disabled = busy || view === "seller";
+  paymentFields.forEach(id => { get(id).disabled = busy || view === "seller"; });
+  get("intent-form").querySelector("button").disabled = busy || view === "seller";
+  get("check-payment").disabled = busy || !intentId || view === "seller";
+}
+
+function displayConsent() {
+  get("consent-status").textContent = consentFull ? "Full Mode · Có thể gọi @Gotcha" : "Limited Mode · Không gửi chat tới AI";
+}
+
+function invalidateConsent() {
+  sessionId = null;
+  consentFull = false;
+  get("buyer-consent").checked = false;
+  get("seller-consent").checked = false;
+  displayConsent();
+  showResult("empty");
+}
+
+function clearPaymentResult() {
+  get("payment-result").replaceChildren();
+  get("payment-result").hidden = true;
+  get("payment-actions").hidden = true;
+  get("payment-action-note").textContent = "";
+}
+
+function resetIntent() {
+  intentId = null;
+  get("intent-status").textContent = "Chưa xác nhận";
+  clearPaymentResult();
+}
+
+function resetPayment() {
+  paymentFields.forEach(id => { get(id).value = ""; });
+  resetIntent();
+}
+
+function setView(next) {
+  view = next;
+  get("view-buyer").setAttribute("aria-pressed", String(view === "buyer"));
+  get("view-seller").setAttribute("aria-pressed", String(view === "seller"));
+  get("counterpart-note").hidden = view !== "seller";
+  get("result-card").hidden = view === "seller";
+  get("payment-card").hidden = view === "seller";
+  showResult("empty");
+  if (view === "seller") resetPayment();
+  get("primary-action").hidden = view === "seller";
+  refreshControls();
+}
+
+function setMode(next) {
+  if (guardianBusy || currentRequest || mode === next) return;
+  mode = next;
+  get("mode-web").classList.toggle("active", mode === "web");
+  get("mode-sandbox").classList.toggle("active", mode === "sandbox");
+  get("mode-web").setAttribute("aria-pressed", String(mode === "web"));
+  get("mode-sandbox").setAttribute("aria-pressed", String(mode === "sandbox"));
+  get("sandbox-controls").hidden = mode !== "sandbox";
+  get("web-permission").hidden = mode !== "web";
+  get("web-opt-in").checked = false;
+  invalidateConsent();
+  resetPayment();
+  get("sandbox-error").hidden = true;
+  get("new-recipient").checked = false;
+  get("trigger-warning").hidden = true;
+  transcript.value = mode === "sandbox" ? samples.deposit.join("\n") : "";
+  showInputError();
+  setView("buyer");
+  announce(mode === "sandbox" ? "Đã mở môi trường mô phỏng." : "Đã mở Gotcha Web.");
+}
+
+async function guardianRequest(path, body) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  try { return await postJson(path, body, controller.signal); }
+  finally { clearTimeout(timeout); }
+}
+
+async function withGuardian(action, onError) {
+  if (guardianBusy || currentRequest) return;
+  guardianBusy = true;
+  refreshControls();
+  try { await action(); }
+  catch (error) { onError(requestError(error)); }
+  finally { guardianBusy = false; refreshControls(); }
+}
+
+function sandboxError(message) {
+  const node = get("sandbox-error");
+  node.textContent = message;
+  node.hidden = !message;
+}
+
+async function changeConsent(participant, granted) {
+  await withGuardian(async () => {
+    sandboxError("");
+    if (!sessionId) sessionId = (await guardianRequest("/sandbox/session", {})).session_id;
+    const data = await guardianRequest("/sandbox/consent", { session_id: sessionId, participant, granted });
+    consentFull = data.both_granted === true;
+    displayConsent();
+    if (!consentFull) showResult("empty");
+  }, message => { invalidateConsent(); sandboxError(message + " Hãy tạo lại phiên hoặc cấp lại đồng ý."); });
+}
+
+get("mode-web").addEventListener("click", () => setMode("web"));
+get("mode-sandbox").addEventListener("click", () => setMode("sandbox"));
+get("web-opt-in").addEventListener("change", () => { if (!get("web-opt-in").checked) showResult("empty"); refreshControls(); });
+get("view-buyer").addEventListener("click", () => setView("buyer"));
+get("view-seller").addEventListener("click", () => setView("seller"));
+get("buyer-consent").addEventListener("change", e => void changeConsent("buyer", e.target.checked));
+get("seller-consent").addEventListener("change", e => void changeConsent("seller", e.target.checked));
+get("new-recipient").addEventListener("change", e => { get("trigger-warning").hidden = !e.target.checked; });
+get("open-checkpoint").addEventListener("click", () => {
+  get("trigger-warning").hidden = !get("new-recipient").checked;
+  get("payment-title").focus();
+  get("payment-card").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+get("reset-sandbox").addEventListener("click", () => {
+  invalidateConsent(); resetPayment(); sandboxError("");
+  get("new-recipient").checked = false; get("trigger-warning").hidden = true;
+  transcript.value = samples.deposit.join("\n"); setView("buyer");
+});
+
+get("payment-example").addEventListener("click", () => {
+  resetIntent();
+  get("intent-purpose").value = get("actual-purpose").value = "Đặt cọc mua hàng";
+  get("intent-recipient").value = get("actual-recipient").value = "shop-a";
+  get("intent-amount").value = "500000";
+  get("actual-amount").value = "5000000";
+  refreshControls();
+});
+paymentFields.slice(0, 3).forEach(id => get(id).addEventListener("input", () => { resetIntent(); refreshControls(); }));
+paymentFields.slice(3).forEach(id => get(id).addEventListener("input", clearPaymentResult));
+
+function paymentData(prefix) {
+  const amount = get(prefix + "-amount").value;
+  const data = { purpose: get(prefix + "-purpose").value.trim() || null, recipient: get(prefix + "-recipient").value.trim() || null, amount_vnd: amount === "" ? null : Number(amount) };
+  if (data.amount_vnd !== null && (!Number.isSafeInteger(data.amount_vnd) || data.amount_vnd <= 0)) throw new Error("Số tiền phải là số nguyên dương.");
+  return data;
+}
+
+get("intent-form").addEventListener("submit", e => {
+  e.preventDefault();
+  if (view === "seller") return;
+  void withGuardian(async () => {
+    resetIntent();
+    const body = paymentData("intent");
+    if (!body.purpose || !body.recipient || body.amount_vnd === null) throw new Error("Hãy điền đủ ý định thanh toán.");
+    const data = await guardianRequest("/intent/confirm", body);
+    if (typeof data.intent_id !== "string") throw new Error("Chưa xác nhận được ý định.");
+    intentId = data.intent_id;
+    get("intent-status").textContent = "Đã xác nhận · Có hiệu lực 15 phút.";
+  }, message => { get("intent-status").textContent = message; });
+});
+
+const paymentLabels = { amount_vnd: "Số tiền", recipient: "Người nhận", purpose: "Mục đích" };
+function formatPaymentValue(field, value) {
+  return field === "amount_vnd" && typeof value === "number" ? numberFormat.format(value) + " đ" : String(value ?? "Chưa có");
+}
+function renderPayment(data) {
+  const node = get("payment-result");
+  clearPaymentResult();
+  const descriptions = {
+    mismatch: ["Tạm dừng — giao dịch khác ý định", "pause"],
+    match: ["Thông tin khớp ý định — vẫn cần xác minh", "match"],
+    insufficient_context: ["Chưa đủ thông tin — kiểm tra thêm", "verify"],
+  };
+  const [title, level] = descriptions[data.status] ?? ["Chưa thể xác minh", "verify"];
+  node.dataset.level = level;
+  node.append(make("h3", "", title));
+  if (Array.isArray(data.mismatches)) data.mismatches.forEach(item => {
+    const label = paymentLabels[item.field] ?? "Thông tin";
+    node.append(make("p", "", label + ": dự kiến " + formatPaymentValue(item.field, item.expected) + " · thực tế " + formatPaymentValue(item.field, item.actual)));
+  });
+  node.append(make("p", "", "Đây là đối chiếu thông tin, không xác nhận danh tính hoặc bảo đảm giao dịch an toàn."));
+  node.hidden = false;
+  get("payment-actions").hidden = false;
+}
+get("payment-form").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!intentId || view === "seller") return;
+  void withGuardian(async () => {
+    clearPaymentResult();
+    renderPayment(await guardianRequest("/payment/check", { intent_id: intentId, ...paymentData("actual") }));
+  }, message => { clearPaymentResult(); get("payment-action-note").textContent = message + " Nếu phiên hết hạn, hãy xác nhận lại ý định."; });
+});
+get("action-verify").addEventListener("click", () => { get("payment-action-note").textContent = "Hãy tự mở ứng dụng/kênh chính thức hoặc gọi số đã lưu để đối chiếu người nhận. Không dùng liên kết do người lạ gửi."; });
+get("action-correct").addEventListener("click", () => { get("payment-action-note").textContent = "Sửa thông tin giao dịch rồi kiểm tra lại."; get("actual-amount").focus(); });
+get("action-stop").addEventListener("click", () => { resetPayment(); get("payment-action-note").textContent = "Đã dừng luồng giao dịch mô phỏng. Không có tiền được chuyển."; });
 
 refreshControls();
