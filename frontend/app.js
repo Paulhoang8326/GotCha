@@ -120,6 +120,7 @@ function showResult(state) {
   });
   resultCard.setAttribute("aria-busy", String(state === "loading"));
   if (state !== "content") resultContent.replaceChildren();
+  if (state === "empty") announce("");
 }
 
 function nonblankLines(value) {

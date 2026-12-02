@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from unittest.mock import Mock
 
 import pytest
@@ -159,6 +161,51 @@ def test_limited_mode_denial_isolation_and_revocation_skip_provider(monkeypatch)
     assert response.status_code == 200
     assert response.json()["recommended_action"] == "pause"
     load_provider.assert_not_called()
+
+
+@pytest.mark.parametrize("regrant", [False, True])
+def test_revoking_consent_discards_in_progress_analysis(monkeypatch, regrant):
+    started, release = Event(), Event()
+    provider = SpyProvider()
+    original_complete = provider.complete
+
+    def complete(messages):
+        started.set()
+        assert release.wait(timeout=5), "The test must release the model response"
+        return original_complete(messages)
+
+    monkeypatch.setattr(provider, "complete", complete)
+    app = create_app(provider)
+    client = TestClient(app)
+    session_id = client.post("/sandbox/session").json()["session_id"]
+
+    def consent(participant, granted):
+        response = client.post("/sandbox/consent", json={
+            "session_id": session_id, "participant": participant, "granted": granted,
+        })
+        assert response.is_success
+        return response.json()["both_granted"]
+
+    assert not consent("buyer", True)
+    assert consent("seller", True)
+    request = {"session_id": session_id, "transcript": "A: Xin xác minh."}
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(TestClient(app).post, "/sandbox/analyze", json=request)
+        try:
+            assert started.wait(timeout=5), "The model call must start before revocation"
+            assert not consent("seller", False)
+            if regrant:
+                assert consent("seller", True)
+        finally:
+            release.set()
+        response = pending.result(timeout=5)
+
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "consent_required"
+    assert provider.calls == 1
+    if regrant:
+        assert client.post("/sandbox/analyze", json=request).status_code == 200
 
 
 def test_unknown_session_and_body_limit(client):

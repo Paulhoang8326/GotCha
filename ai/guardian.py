@@ -1,4 +1,5 @@
 """Small, server-side payment intent and simulated consent state."""
+from dataclasses import dataclass
 from secrets import token_urlsafe
 from threading import Lock
 from time import monotonic
@@ -38,6 +39,17 @@ class Consent(StrictRequest):
 class SandboxAnalysis(StrictRequest):
     session_id: Token
     transcript: str = Field(min_length=1, max_length=30000)
+
+
+@dataclass
+class ConsentState:
+    buyer: bool = False
+    seller: bool = False
+    revision: int = 0
+
+    @property
+    def both_granted(self) -> bool:
+        return self.buyer and self.seller
 
 
 def fail(status: int, code: str, message: str):
@@ -80,12 +92,17 @@ class EphemeralStore:
     def consent(self, key, participant, granted):
         with self.lock:
             state = self._get(key)
-            state[participant] = granted
-            return all(state.values())
+            setattr(state, participant, granted)
+            if not granted:
+                state.revision += 1
+            return state.both_granted
 
-    def allowed(self, key):
+    def require_consent(self, key, *, revision: int | None = None) -> int:
         with self.lock:
-            return all(self._get(key).values())
+            state = self._get(key)
+            if not state.both_granted or (revision is not None and revision != state.revision):
+                fail(403, "consent_required", "Cần sự đồng ý của cả hai bên mô phỏng.")
+            return state.revision
 
 
 def normalize(value):
@@ -123,7 +140,7 @@ def build_router(analyze_transcript, *, ttl_seconds=900):
 
     @router.post("/sandbox/session")
     def session():
-        return {"session_id": sessions.create({"buyer": False, "seller": False})}
+        return {"session_id": sessions.create(ConsentState())}
 
     @router.post("/sandbox/consent")
     def consent(body: Consent):
@@ -132,9 +149,9 @@ def build_router(analyze_transcript, *, ttl_seconds=900):
 
     @router.post("/sandbox/analyze")
     def sandbox_analyze(body: SandboxAnalysis):
-        if not sessions.allowed(body.session_id):
-            fail(403, "consent_required", "Cần sự đồng ý của cả hai bên mô phỏng.")
-        # No transcript persistence; authorization is checked for each new call.
-        return analyze_transcript(body.transcript)
+        revision = sessions.require_consent(body.session_id)
+        result = analyze_transcript(body.transcript)
+        sessions.require_consent(body.session_id, revision=revision)
+        return result
 
     return router
