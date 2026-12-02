@@ -114,11 +114,14 @@ class OpenAICompatibleProvider:
         )
 
     def complete(self, messages: Sequence[Message]) -> object:
+        return self.complete_with_context(messages, "")
+
+    def complete_with_context(self, messages: Sequence[Message], context: str) -> object:
         transcript = {"messages": [message.model_dump(mode="json", exclude_none=True) for message in messages]}
         payload = {
             "model": self._model,
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": SYSTEM_PROMPT + context},
                 {"role": "user", "content": json.dumps(transcript, ensure_ascii=False)},
             ],
             "response_format": {
