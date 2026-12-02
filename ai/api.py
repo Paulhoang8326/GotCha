@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ai.gemini import GeminiProvider
+from ai.guardian import build_router
 from ai.http_limits import LimitInputBody
 from ai.model_config import get_analysis_provider
 from ai.pipeline import analyze_messages
@@ -51,7 +52,7 @@ def create_app(
     *,
     media_provider_factory: Callable[[], TranscriptionProvider] | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="ScamJourney", version="0.2.0")
+    app = FastAPI(title="Gotcha!", version="0.2.0")
     app.add_middleware(LimitInputBody)
 
     @app.middleware("http")
@@ -59,7 +60,7 @@ def create_app(
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        if request.url.path.rstrip("/") in {"/analyze", "/transcribe"}:
+        if request.url.path.rstrip("/") in {"/analyze", "/transcribe"} or request.url.path.startswith(("/intent/", "/payment/", "/sandbox/")):
             response.headers["Cache-Control"] = "no-store"
         if request.url.path == "/":
             response.headers["Content-Security-Policy"] = (
@@ -73,7 +74,7 @@ def create_app(
         if request.url.path.rstrip("/") == "/transcribe":
             detail = {"code": "invalid_file", "message": "Tệp gửi lên không đúng định dạng hoặc vượt giới hạn."}
         else:
-            detail = {"code": "invalid_input", "message": "Hội thoại không hợp lệ."}
+            detail = {"code": "invalid_input", "message": "Dữ liệu đầu vào không hợp lệ."}
         return JSONResponse(
             status_code=422,
             content={"detail": detail},
@@ -138,6 +139,7 @@ def create_app(
             ) from None
         return TranscriptionResponse(transcript=transcript)
 
+    app.include_router(build_router(lambda transcript: analyze(TranscriptRequest(transcript=transcript))))
     return app
 
 
