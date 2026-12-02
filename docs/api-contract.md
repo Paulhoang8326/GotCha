@@ -61,3 +61,31 @@ Errors return `{ "detail": { "code": "...", "message": "..." } }`.
 | 503 | `analysis_unavailable` | Show that analysis is temporarily unavailable and allow a retry. |
 
 `GET /health` checks that the API is running. Use a fresh synthetic `POST /analyze` to check model readiness after deployment.
+
+
+## Gotcha v2.0 — implementation target (new routes not implemented yet)
+
+Keep /analyze backward-compatible; add optional similar_patterns array (pattern_id, title, summary, source_url). Curated sourced JSON only; keep evaluation cases separate. Text-only MVP: disable file uploads before public deployment.
+
+### Intent and payment
+POST /intent/confirm
+Request: {"purpose":"Đặt cọc","amount_vnd":500000,"recipient":"shop-a"}
+Response: {"intent_id":"opaque-server-id","purpose":"Đặt cọc","amount_vnd":500000,"recipient":"shop-a"}
+
+POST /payment/check
+Request: {"intent_id":"opaque-server-id","amount_vnd":5000000,"recipient":"shop-a","purpose":"Đặt cọc"}
+Response: {"status":"mismatch","mismatches":[{"field":"amount_vnd","expected":500000,"actual":5000000}],"recommended_action":"pause"}
+Status: match, mismatch, insufficient_context. Match is not proof of safety. Positive integer VND amounts; normalize whitespace/case; do not equate distinct recipients. Unknown/expired intent must fail safely.
+
+### Integration sandbox (simulation only)
+POST /sandbox/session — create an opaque server-issued session; response {"session_id":"opaque-id"}.
+POST /sandbox/consent
+Request: {"session_id":"opaque-id","participant":"buyer","granted":true}
+Response: {"mode":"limited","both_granted":false}
+Participants buyer/seller are simulated. Scope consent to session, never global. Revocation invalidates prior permission.
+
+POST /sandbox/analyze
+Request: {"session_id":"opaque-id","transcript":"synthetic dialogue"}
+Response: existing analysis schema only when both granted; otherwise HTTP 403 detail.code=consent_required. Server checks before invoking model. Limited mode never sends transcript to AI; use intent/payment checks only. Results stay in initiating private view; no simulated counterpart access. Do not use real personal data.
+
+Use existing error format: 422 invalid input, 403 consent required, 404 unknown/expired session or intent, 503 unavailable. Short-lived in-memory state acceptable for single-service MVP; no raw transcript logs or persistence. Clearly label simulation; no actual payment or MoMo integration.
