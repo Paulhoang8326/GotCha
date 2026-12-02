@@ -12,13 +12,9 @@ The FastAPI app (`ai.api:app`) serves the web interface at `GET /` and the API o
 
 Alternatively, supply `messages` with `id` and `text`, plus optional `speaker` and `timestamp`. Send the oldest message first. IDs are unique within a request. Input is limited to 100 nonblank messages, 6,000 characters per message and 30,000 characters of message text. For a transcript, the API creates `m1`, `m2` and subsequent IDs from nonblank lines.
 
-## Prepare an uploaded conversation
+## Text-only public MVP
 
-`POST /transcribe` accepts `{"files":[{"name":"conversation.txt","data":"BASE64"}]}`. Use ordinary base64 without a data URL prefix. The response is `{"transcript":"…"}`. The web UI shows this text for review and editing before the user submits it to `/analyze`.
-
-- Supported uploads include 1–4 PNG, JPG, JPEG or WebP files, or a single PDF, TXT, CSV or JSON file. Send images in chronological order. Each file can be at most 4 MiB and all files combined at most 10 MiB.
-- TXT, CSV and JSON use UTF-8. CSV recognizes a `text`, `content` or `message` column, optionally with `sender` or `speaker`. JSON accepts a text array, an array of message objects or an object containing `messages`.
-- The server parses text documents locally and sends images and PDFs to Gemini for transcription. The output is subject to the conversation limits above.
+Paste a transcript into the web interface or send text to `/analyze`. The legacy `POST /transcribe` endpoint returns HTTP 403 with `detail.code=uploads_disabled` before reading the request body.
 
 ## Example response
 
@@ -56,16 +52,16 @@ Errors return `{ "detail": { "code": "...", "message": "..." } }`.
 |---|---|---|
 | 413 | `input_too_large` | Ask the user to reduce the request size. |
 | 422 | `invalid_input` | Ask the user to check the input format and length. |
-| 422 | `invalid_file` | Show the safe validation message for the file. |
+| 403 | `uploads_disabled` | Ask the user to paste the transcript into the text field. |
 | 502 | `invalid_model_output` | Show that no usable analysis was returned and allow a retry. |
 | 503 | `analysis_unavailable` | Show that analysis is temporarily unavailable and allow a retry. |
 
 `GET /health` checks that the API is running. Use a fresh synthetic `POST /analyze` to check model readiness after deployment.
 
 
-## Gotcha v2.0 — implementation target (new routes not implemented yet)
+## Gotcha v2.0 payment and sandbox routes
 
-Keep /analyze backward-compatible; add optional similar_patterns array (pattern_id, title, summary, source_url). Curated sourced JSON only; keep evaluation cases separate. Text-only MVP: disable file uploads before public deployment.
+An optional `similar_patterns` array for `/analyze` remains planned. Entries will contain `pattern_id`, `title`, `summary` and `source_url` from curated, sourced JSON. Evaluation cases stay separate from the curated patterns.
 
 ### Intent and payment
 POST /intent/confirm
@@ -82,7 +78,7 @@ POST /sandbox/session — create an opaque server-issued session; response {"ses
 POST /sandbox/consent
 Request: {"session_id":"opaque-id","participant":"buyer","granted":true}
 Response: {"mode":"limited","both_granted":false}
-Participants buyer/seller are simulated. Scope consent to session, never global. Revocation invalidates prior permission.
+The buyer and seller are simulated. Consent applies to a single session. When both participants grant consent, the response is `{"mode":"full","both_granted":true}`. Revoking either grant restores Limited Mode and blocks subsequent sandbox analysis requests.
 
 POST /sandbox/analyze
 Request: {"session_id":"opaque-id","transcript":"synthetic dialogue"}

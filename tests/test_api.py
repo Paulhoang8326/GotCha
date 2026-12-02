@@ -106,32 +106,31 @@ def test_missing_provider_configuration_keeps_health_available(monkeypatch: pyte
     assert response.json()["detail"]["code"] == "analysis_unavailable"
 
 
-def test_uploaded_text_is_prepared_for_review_before_analysis() -> None:
-    provider = FixedProvider(prediction("payment_request"))
-    client = TestClient(create_app(provider))
-    chat = "A: Mình đã xem hóa đơn.\nB: Đây là khoản đã xác nhận."
-    response = client.post("/transcribe", json={"files": [
-        {"name": "conversation.TXT", "data": base64.b64encode(chat.encode()).decode()},
-    ]})
-
-    assert response.status_code == 200
+@pytest.mark.parametrize(("name", "raw"), [
+    ("conversation.txt", b"private content"),
+    ("conversation.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDRsample"),
+    ("conversation.pdf", b"%PDF-1.7\nsynthetic example"),
+])
+def test_public_api_disables_uploads(name: str, raw: bytes) -> None:
+    response = TestClient(create_app()).post("/transcribe", json={
+        "files": [{"name": name, "data": base64.b64encode(raw).decode()}],
+    })
+    assert response.status_code == 403
     assert response.headers["cache-control"] == "no-store"
-    assert response.json() == {"transcript": chat}
-    assert provider.messages == []
-
-    analysis = client.post("/analyze", json=response.json())
-    assert analysis.status_code == 200
-    assert [message.text for message in provider.messages] == chat.splitlines()
-
-
-def test_invalid_upload_produces_safe_error() -> None:
-    response = TestClient(create_app()).post("/transcribe", json={"files": [
-        {"name": "notes.jpg", "data": base64.b64encode(b"private content").decode()},
-    ]})
-
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "invalid_file"
+    assert response.json()["detail"]["code"] == "uploads_disabled"
+    assert name not in response.text
     assert "private content" not in response.text
+
+
+def test_upload_rejection_does_not_read_body() -> None:
+    def chunks():
+        yield pytest.fail("The disabled upload endpoint must not read the request body")
+
+    response = TestClient(create_app()).post(
+        "/transcribe", content=chunks(), headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "uploads_disabled"
 
 
 def test_http_body_limit_covers_requests_without_content_length() -> None:

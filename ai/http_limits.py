@@ -15,7 +15,14 @@ class LimitInputBody:
             await self.app(scope, receive, send)
             return
 
-        limit = {"/analyze": 512 * 1024, "/transcribe": 14 * 1024 * 1024}.get(scope["path"].rstrip("/"))
+        limit = {
+            "/analyze": 512 * 1024,
+            "/intent/confirm": 16 * 1024,
+            "/payment/check": 16 * 1024,
+            "/sandbox/session": 16 * 1024,
+            "/sandbox/consent": 16 * 1024,
+            "/sandbox/analyze": 512 * 1024,
+        }.get(scope["path"].rstrip("/"))
         if limit is None:
             await self.app(scope, receive, send)
             return

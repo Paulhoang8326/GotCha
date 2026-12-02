@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -6,14 +5,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from ai.gemini import GeminiProvider
+from ai.guardian import build_router
 from ai.http_limits import LimitInputBody
 from ai.model_config import get_analysis_provider
 from ai.pipeline import analyze_messages
 from ai.provider import ChatProvider, ModelOutputError, ProviderError
 from ai.risk import RiskLevel, VerificationStep, assess_risk
 from ai.schemas import MAX_CONVERSATION_CHARS, AnalysisResult, Conversation, Message
-from ai.uploads import TranscriptionProvider, UploadInputError, UploadRequest, transcribe_upload
 
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
@@ -42,16 +40,8 @@ class AnalyzeResponse(AnalysisResult):
     recommendations: list[VerificationStep]
 
 
-class TranscriptionResponse(BaseModel):
-    transcript: str
-
-
-def create_app(
-    provider: ChatProvider | None = None,
-    *,
-    media_provider_factory: Callable[[], TranscriptionProvider] | None = None,
-) -> FastAPI:
-    app = FastAPI(title="ScamJourney", version="0.2.0")
+def create_app(provider: ChatProvider | None = None) -> FastAPI:
+    app = FastAPI(title="Gotcha!", version="0.2.0")
     app.add_middleware(LimitInputBody)
 
     @app.middleware("http")
@@ -59,7 +49,7 @@ def create_app(
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        if request.url.path.rstrip("/") in {"/analyze", "/transcribe"}:
+        if request.url.path.rstrip("/") in {"/analyze", "/transcribe"} or request.url.path.startswith(("/intent/", "/payment/", "/sandbox/")):
             response.headers["Cache-Control"] = "no-store"
         if request.url.path == "/":
             response.headers["Content-Security-Policy"] = (
@@ -69,14 +59,10 @@ def create_app(
         return response
 
     @app.exception_handler(RequestValidationError)
-    async def invalid_request(request: Request, _error: RequestValidationError) -> JSONResponse:
-        if request.url.path.rstrip("/") == "/transcribe":
-            detail = {"code": "invalid_file", "message": "Tệp gửi lên không đúng định dạng hoặc vượt giới hạn."}
-        else:
-            detail = {"code": "invalid_input", "message": "Hội thoại không hợp lệ."}
+    async def invalid_request(_request: Request, _error: RequestValidationError) -> JSONResponse:
         return JSONResponse(
             status_code=422,
-            content={"detail": detail},
+            content={"detail": {"code": "invalid_input", "message": "Dữ liệu đầu vào không hợp lệ."}},
         )
 
     @app.exception_handler(ProviderError)
@@ -127,17 +113,14 @@ def create_app(
             recommendations=assessment.recommendations,
         )
 
-    @app.post("/transcribe", response_model=TranscriptionResponse)
-    def transcribe(body: UploadRequest) -> TranscriptionResponse:
-        try:
-            transcript = transcribe_upload(body, media_provider_factory or GeminiProvider.from_env)
-        except UploadInputError as error:
-            raise HTTPException(
-                status_code=422,
-                detail={"code": "invalid_file", "message": str(error)},
-            ) from None
-        return TranscriptionResponse(transcript=transcript)
+    @app.post("/transcribe", include_in_schema=False)
+    def reject_upload() -> None:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "uploads_disabled", "message": "Tính năng tải tệp đã tắt. Hãy dán nội dung hội thoại."},
+        )
 
+    app.include_router(build_router(lambda transcript: analyze(TranscriptRequest(transcript=transcript))))
     return app
 
 

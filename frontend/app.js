@@ -3,9 +3,6 @@
 const MAX_TEXT_LENGTH = 30_000;
 const MAX_LINES = 100;
 const MAX_LINE_LENGTH = 6_000;
-const BYTES_PER_MIB = 1024 * 1024;
-const MAX_FILE_SIZE = 4 * BYTES_PER_MIB;
-const MAX_TOTAL_SIZE = 10 * BYTES_PER_MIB;
 const REQUEST_TIMEOUT = 75_000;
 
 const samples = {
@@ -63,8 +60,6 @@ const signalNames = {
 };
 
 const get = (id) => document.getElementById(id);
-const tabNames = ["text", "image", "file"];
-const tabs = tabNames.map((name) => get(`tab-${name}`));
 const transcript = get("transcript");
 const primary = get("primary-action");
 const primaryLabel = get("primary-label");
@@ -74,16 +69,8 @@ const resultCard = get("result-card");
 const resultContent = get("result-content");
 const resultTitle = get("result-title");
 const sampleButtons = [...document.querySelectorAll(".sample-button")];
-const chooseButtons = [...document.querySelectorAll(".choose-file")];
 const numberFormat = new Intl.NumberFormat("vi-VN");
 
-const uploadOptions = {
-  image: { limit: 4, extensions: ["png", "jpg", "jpeg", "webp"] },
-  file: { limit: 1, extensions: ["pdf", "txt", "csv", "json"] },
-};
-const selected = { image: [], file: [] };
-
-let activeTab = "text";
 let currentRequest = null;
 let resultState = "empty";
 
@@ -120,47 +107,17 @@ function nonblankLines(value) {
 function refreshControls() {
   const busy = Boolean(currentRequest);
   const lines = nonblankLines(transcript.value).length;
-  const files = selected[activeTab]?.length ?? 0;
   get("text-count").textContent = `${numberFormat.format(lines)} dòng · ${numberFormat.format(transcript.value.length)} / 30.000 ký tự`;
-  const idleText = { text: "Phân tích hội thoại", image: "Trích xuất từ ảnh", file: "Đọc nội dung tệp" };
-  const busyText = { analyze: "Đang phân tích…", transcribe: "Đang đọc nội dung…" };
-  primaryLabel.textContent = busy ? busyText[currentRequest.kind] : idleText[activeTab];
-  primary.disabled = busy || (activeTab === "text" ? !lines : !files);
+  primaryLabel.textContent = busy ? "Đang phân tích…" : "Phân tích hội thoại";
+  primary.disabled = busy || !lines;
   primarySpinner.hidden = !busy;
-  get("replace-hint").hidden = activeTab === "text" || !files || !lines;
   primary.setAttribute("aria-busy", String(busy));
-  clearButton.disabled = !busy && !transcript.value && !selected.image.length && !selected.file.length && resultState === "empty";
+  clearButton.disabled = !busy && !transcript.value && resultState === "empty";
   transcript.readOnly = busy;
-  [...sampleButtons, ...chooseButtons, ...document.querySelectorAll(".remove-file")].forEach((button) => {
+  sampleButtons.forEach((button) => {
     button.disabled = busy;
   });
 }
-
-function setTab(name, moveFocus = false) {
-  activeTab = name;
-  tabNames.forEach((tabName) => {
-    const active = tabName === name;
-    const tab = get(`tab-${tabName}`);
-    tab.setAttribute("aria-selected", String(active));
-    tab.tabIndex = active ? 0 : -1;
-    get(`panel-${tabName}`).hidden = !active;
-    if (active && moveFocus) tab.focus();
-  });
-  showInputError();
-  refreshControls();
-}
-
-tabs.forEach((tab, index) => {
-  tab.addEventListener("click", () => setTab(tabNames[index]));
-  tab.addEventListener("keydown", (event) => {
-    const previous = (index + tabs.length - 1) % tabs.length;
-    const next = (index + 1) % tabs.length;
-    const targets = { ArrowLeft: previous, ArrowRight: next, Home: 0, End: tabs.length - 1 };
-    if (!Object.hasOwn(targets, event.key)) return;
-    event.preventDefault();
-    setTab(tabNames[targets[event.key]], true);
-  });
-});
 
 transcript.addEventListener("input", () => {
   showInputError();
@@ -171,7 +128,6 @@ transcript.addEventListener("input", () => {
 sampleButtons.forEach((button) => {
   button.addEventListener("click", () => {
     transcript.value = samples[button.dataset.sample].join("\n");
-    get("review-notice").hidden = true;
     showInputError();
     showResult("empty");
     refreshControls();
@@ -179,104 +135,16 @@ sampleButtons.forEach((button) => {
   });
 });
 
-function renderFiles(type) {
-  const list = get(`files-${type}`);
-  const entries = selected[type].map((file, index) => {
-    const row = make("li");
-    const name = make("span", "file-name", file.name);
-    name.title = file.name;
-    const size = file.size >= BYTES_PER_MIB ? `${(file.size / BYTES_PER_MIB).toFixed(1)} MiB` : `${Math.max(1, Math.round(file.size / 1024))} KiB`;
-    const remove = make("button", "quiet-button remove-file", "Bỏ");
-    remove.type = "button";
-    remove.setAttribute("aria-label", `Bỏ ${file.name}`);
-    remove.addEventListener("click", () => {
-      selected[type].splice(index, 1);
-      renderFiles(type);
-      showInputError();
-      refreshControls();
-      const remainingButtons = list.querySelectorAll(".remove-file");
-      const nextFocus = remainingButtons[Math.min(index, remainingButtons.length - 1)] ?? chooseButtons.find((button) => button.dataset.upload === type);
-      nextFocus.focus();
-      announce("Đã bỏ tệp đã chọn.");
-    });
-    row.append(name, make("span", "file-size", size), remove);
-    return row;
-  });
-  list.replaceChildren(...entries);
-  list.hidden = !entries.length;
-}
-
-function addFiles(type, files) {
-  if (currentRequest || !files.length) return;
-  const options = uploadOptions[type];
-  if (files.length > options.limit) {
-    showInputError(type === "image" ? "Chọn tối đa 4 ảnh mỗi lần." : "Chọn một tệp mỗi lần.");
-    return;
-  }
-  if (files.some((file) => {
-    const dot = file.name.lastIndexOf(".");
-    return dot < 1 || !options.extensions.includes(file.name.slice(dot + 1).toLowerCase());
-  })) {
-    showInputError(type === "image" ? "Chọn ảnh PNG, JPG hoặc WebP." : "Chọn tệp PDF, TXT, CSV hoặc JSON.");
-    return;
-  }
-  if (files.some((file) => !file.size || file.size > MAX_FILE_SIZE)) {
-    showInputError("Mỗi tệp cần có nội dung và dung lượng tối đa 4 MiB.");
-    return;
-  }
-
-  const next = type === "file" ? files : [...selected[type], ...files];
-  if (next.length > options.limit) {
-    showInputError("Chọn tối đa 4 ảnh. Bạn có thể bỏ ảnh đã chọn để thêm ảnh khác.");
-    return;
-  }
-  if (next.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_SIZE) {
-    showInputError("Tổng dung lượng các ảnh không được vượt quá 10 MiB.");
-    return;
-  }
-  selected[type] = next;
-  showInputError();
-  renderFiles(type);
-  refreshControls();
-  announce(`Đã chọn ${next.length} ${type === "image" ? "ảnh" : "tệp"}.`);
-}
-
 function hasFiles(event) {
   return Array.from(event.dataTransfer?.types ?? []).includes("Files");
 }
 
-// Prevent the browser from navigating away when a file misses a drop zone.
+// Keep the browser on the text-only page if a file is dropped.
 document.addEventListener("dragover", (event) => {
   if (hasFiles(event)) event.preventDefault();
 });
 document.addEventListener("drop", (event) => {
   if (hasFiles(event)) event.preventDefault();
-});
-
-chooseButtons.forEach((button) => {
-  const type = button.dataset.upload;
-  const input = get(`input-${type}`);
-  const zone = get(`drop-${type}`);
-  button.addEventListener("click", () => input.click());
-  input.addEventListener("change", () => {
-    addFiles(type, [...input.files]);
-    input.value = "";
-  });
-  zone.addEventListener("dragover", (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = currentRequest ? "none" : "copy";
-    zone.classList.toggle("is-dragging", !currentRequest);
-  });
-  zone.addEventListener("dragleave", (event) => {
-    if (!(event.relatedTarget instanceof Node) || !zone.contains(event.relatedTarget)) zone.classList.remove("is-dragging");
-  });
-  zone.addEventListener("drop", (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    zone.classList.remove("is-dragging");
-    addFiles(type, [...event.dataTransfer.files]);
-  });
 });
 
 function validateTranscript(value) {
@@ -288,10 +156,10 @@ function validateTranscript(value) {
   return "";
 }
 
-function beginRequest(kind) {
+function beginRequest() {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
-  currentRequest = { kind, controller, timeout };
+  currentRequest = { controller, timeout };
   refreshControls();
   return currentRequest;
 }
@@ -328,7 +196,7 @@ async function postJson(path, data, signal) {
     const message = payload?.detail?.message;
     if (typeof message === "string" && message.trim()) throw new Error(message);
     const known = {
-      413: "Tệp vượt quá dung lượng cho phép. Hãy chọn tệp nhỏ hơn.",
+      413: "Nội dung vượt quá dung lượng cho phép. Hãy rút ngắn hội thoại.",
       422: "Nội dung chưa đúng định dạng hoặc vượt giới hạn. Hãy kiểm tra rồi thử lại.",
       502: "Chưa nhận được kết quả hợp lệ. Bạn có thể thử lại.",
       503: "Dịch vụ tạm thời chưa sẵn sàng. Hãy thử lại sau.",
@@ -339,61 +207,9 @@ async function postJson(path, data, signal) {
   return payload;
 }
 
-function readBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      const value = String(reader.result);
-      const comma = value.indexOf(",");
-      if (comma < 0 || !value.slice(comma + 1)) {
-        reject(new Error("Không đọc được nội dung tệp đã chọn."));
-        return;
-      }
-      resolve({ name: file.name, data: value.slice(comma + 1) });
-    });
-    reader.addEventListener("error", () => reject(new Error("Không đọc được tệp đã chọn. Hãy chọn lại tệp.")));
-    reader.addEventListener("abort", () => reject(new Error("Việc đọc tệp đã bị gián đoạn.")));
-    reader.readAsDataURL(file);
-  });
-}
-
 function requestError(error) {
   if (error.name === "AbortError") return "Hết thời gian chờ phản hồi. Bạn có thể thử lại.";
   return error.message || "Yêu cầu chưa hoàn tất. Hãy thử lại.";
-}
-
-async function extract() {
-  if (currentRequest || activeTab === "text" || !selected[activeTab].length) return;
-  const type = activeTab;
-  const files = selected[type];
-  const request = beginRequest("transcribe");
-  showInputError();
-  announce("Đang đọc nội dung tệp đã chọn.");
-  try {
-    const data = await Promise.all(files.map(readBase64));
-    if (currentRequest !== request) return;
-    const response = await postJson("/transcribe", { files: data }, request.controller.signal);
-    if (currentRequest !== request) return;
-    if (typeof response.transcript !== "string" || !response.transcript.trim()) {
-      throw new Error("Không tìm thấy nội dung hội thoại trong tệp.");
-    }
-    transcript.value = response.transcript;
-    selected[type] = [];
-    renderFiles(type);
-    showResult("empty");
-    setTab("text");
-    get("review-notice").hidden = false;
-    transcript.focus();
-    announce("Đã trích nội dung. Hãy kiểm tra và chỉnh sửa trước khi phân tích.");
-  } catch (error) {
-    if (currentRequest === request) {
-      setTab(type);
-      showInputError(requestError(error));
-      announce("Chưa đọc được nội dung tệp.");
-    }
-  } finally {
-    finishRequest(request);
-  }
 }
 
 function label(map, id, fallback) {
@@ -471,7 +287,7 @@ function renderAnalysis(data) {
 
 async function analyze() {
   if (currentRequest) return;
-  setTab("text");
+  showInputError();
   const value = transcript.value.trim();
   const validationError = validateTranscript(value);
   if (validationError) {
@@ -480,7 +296,7 @@ async function analyze() {
     return;
   }
   showResult("loading");
-  const request = beginRequest("analyze");
+  const request = beginRequest();
   announce("Đang phân tích hội thoại.");
   try {
     const response = await postJson("/analyze", { transcript: value }, request.controller.signal);
@@ -501,10 +317,7 @@ async function analyze() {
   }
 }
 
-primary.addEventListener("click", () => {
-  if (activeTab === "text") void analyze();
-  else void extract();
-});
+primary.addEventListener("click", () => void analyze());
 get("retry-analysis").addEventListener("click", () => void analyze());
 
 clearButton.addEventListener("click", () => {
@@ -513,15 +326,9 @@ clearButton.addEventListener("click", () => {
     finishRequest(currentRequest);
   }
   transcript.value = "";
-  get("review-notice").hidden = true;
-  ["image", "file"].forEach((type) => {
-    selected[type] = [];
-    get(`input-${type}`).value = "";
-    get(`drop-${type}`).classList.remove("is-dragging");
-    renderFiles(type);
-  });
+  showInputError();
   showResult("empty");
-  setTab("text");
+  refreshControls();
   transcript.focus();
   announce("Đã xóa hội thoại và kết quả.");
 });

@@ -46,19 +46,12 @@
         <div class="card-icon input-icon" aria-hidden="true"><span class="icon icon-chat"></span></div>
         <div>
           <h2 id="input-title">Cuộc trò chuyện</h2>
-          <p>Thêm nội dung bạn muốn kiểm tra.</p>
+          <p>Dán văn bản bạn muốn kiểm tra hoặc chọn một hội thoại mẫu.</p>
         </div>
         <button type="button" class="quiet-button clear-button" id="clear-input" aria-label="Xóa hội thoại và kết quả" disabled>Xóa</button>
       </div>
 
-      <div class="tabs" role="tablist" aria-label="Nguồn hội thoại">
-        <button type="button" id="tab-text" role="tab" aria-selected="true" aria-controls="panel-text">Văn bản</button>
-        <button type="button" id="tab-image" role="tab" aria-selected="false" aria-controls="panel-image" tabindex="-1">Ảnh chụp</button>
-        <button type="button" id="tab-file" role="tab" aria-selected="false" aria-controls="panel-file" tabindex="-1">Tệp</button>
-      </div>
-
-      <section id="panel-text" role="tabpanel" aria-labelledby="tab-text">
-        <p id="review-notice" class="review-notice" hidden>Đã trích nội dung. Hãy sửa chỗ sai và che thông tin riêng tư trước khi phân tích.</p>
+      <div>
         <label for="transcript" class="field-label">Nội dung hội thoại</label>
         <textarea id="transcript" name="transcript" maxlength="30000" aria-describedby="text-hint text-count" placeholder="Dán tin nhắn hoặc ghi lại diễn biến bạn đã gặp…"></textarea>
         <div class="field-footer">
@@ -73,37 +66,14 @@
             <button type="button" class="sample-button" data-sample="incomplete">Thiếu bối cảnh</button>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section id="panel-image" role="tabpanel" aria-labelledby="tab-image" hidden>
-        <div class="upload-zone" id="drop-image">
-          <div class="upload-icon" aria-hidden="true"><span class="icon icon-upload"></span></div>
-          <p class="upload-title">Kéo ảnh chụp vào đây</p>
-          <p id="image-hint" class="upload-hint">Tối đa 4 ảnh PNG, JPG hoặc WebP theo thứ tự tin nhắn. Mỗi ảnh tối đa 4 MiB.</p>
-          <input type="file" id="input-image" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" multiple hidden>
-          <button type="button" class="secondary-button choose-file" data-upload="image" aria-describedby="image-hint">Chọn ảnh</button>
-        </div>
-        <ul class="file-list" id="files-image" aria-label="Ảnh chụp đã chọn" hidden></ul>
-      </section>
-
-      <section id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
-        <div class="upload-zone" id="drop-file">
-          <div class="upload-icon" aria-hidden="true"><span class="icon icon-upload"></span></div>
-          <p class="upload-title">Kéo tệp hội thoại vào đây</p>
-          <p id="file-hint" class="upload-hint">Chọn 1 tệp PDF, TXT, CSV hoặc JSON, tối đa 4 MiB.</p>
-          <input type="file" id="input-file" accept=".pdf,.txt,.csv,.json,application/pdf,text/plain,text/csv,application/json" hidden>
-          <button type="button" class="secondary-button choose-file" data-upload="file" aria-describedby="file-hint">Chọn tệp</button>
-        </div>
-        <ul class="file-list" id="files-file" aria-label="Tệp hội thoại đã chọn" hidden></ul>
-      </section>
-
-      <p class="replace-hint" id="replace-hint" hidden>Nội dung trích xuất sẽ thay phần văn bản hiện có.</p>
       <p class="notice error-notice" id="input-error" role="alert" hidden></p>
       <button class="primary-button" type="button" id="primary-action" disabled>
         <span class="button-spinner" aria-hidden="true" hidden></span>
         <span id="primary-label">Phân tích hội thoại</span>
       </button>
-      <p class="privacy-note"><span class="icon icon-lock" aria-hidden="true"></span><span>Hãy che mã xác thực và thông tin cá nhân. Ảnh và PDF được gửi đến Gemini để đọc. Văn bản được gửi đến model khi bạn chọn phân tích.</span></p>
+      <p class="privacy-note"><span class="icon icon-lock" aria-hidden="true"></span><span>Hãy che mã xác thực và thông tin cá nhân. Văn bản được gửi đến dịch vụ AI khi bạn chọn phân tích.</span></p>
     </section>
 
     <section class="card result-card" id="result-card" aria-labelledby="result-title">
