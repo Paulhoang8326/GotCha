@@ -37,14 +37,14 @@ Retain all applicable v2 privacy/test controls. No new feature may displace live
 | Priority | Issues | Owner/workstream | Deliverable |
 | --- | --- | --- | --- |
 | P0 | #7 #8 #9 | Văn | Shared agent workspace/panel, authorized entry, evidence & action UI |
-| P0 | #4 #5 #20 + new follow-up task | Hoàng | Real grounded analysis, RAG, bounded follow-up & action contract |
+| P0 | #4 #5 #20 + #25 | Hoàng | Real grounded analysis, RAG, bounded follow-up & action contract |
 | P0 | #3 #2 #21 | Paul + Văn | Reuse matching, contract, role-scoped consent/privacy |
 | P0 | #16 | Văn + Paul | Minimal host playground reusing agent, not MoMo replica |
 | P0 | #10 #11 #6 #12 | All / Paul deploy | End-to-end, real provider evaluation, regression, public release |
 | P0 | #13 #14 | All | Pitch, video, guide, source ZIP and submission |
-| P1 | new extension task | Unassigned | Optional selected-text side panel after P0 |
+| P1 | #26 | Unassigned | Optional selected-text side panel after P0 |
 | Deferred | #15 | — | OCR/uploads disabled |
-Existing completed issues retain history; new scope goes into a new or reopened work item only when required. Owner names are existing workstreams/proposed, not new GitHub assignments.
+Issues #7, #8, #9 and #16 reopened for v3 UX changes; existing completed backend work retains history. Owner names are existing workstreams/proposed, not new GitHub assignments.
 
 ## Demo & submission
 Hero: new editable shopping deposit conversation → live agent evidence → ask what to verify → draft reply → confirmed 500k vs 5m mismatch → outcome. Then show small embedded host tool opening same agent and denied-consent Limited Mode; benign case / fresh input. Label simulation; no claimed money saved. Three-minute video tells user journey, not module inventory. Web URL is primary submission, not extension ZIP. Freeze P0 first, verify live public build before recording; retain submission checklist and internal 21:00 / official 23:59:59 ICT deadlines from v2 (confirm official rules before submit).
