@@ -1,6 +1,8 @@
-from hashlib import sha256
-from threading import Event
+import json
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event, Thread
 
 from fastapi.testclient import TestClient
 
@@ -176,3 +178,70 @@ def test_agent_upstream_unavailable_and_shared_rate_limit():
     for _ in range(10):
         client.post("/analyze", json={"transcript": TEXT})
     assert client.post("/agent/follow-up", json=body).json()["detail"]["code"] == "rate_limited"
+
+
+def test_openai_compatible_case_and_follow_up_over_http(monkeypatch):
+    requests = []
+    analysis = {
+        "timeline": [{"phase": "payment_request", "description": "Yêu cầu chuyển tiền gấp.",
+                      "action_status": "requested", "message_ids": ["m2"]}],
+        "signals": [{"kind": "urgency", "explanation": "Người bán giới hạn thời gian.", "message_ids": ["m2"]}],
+        "needs_more_context": False,
+    }
+    advice = {"answer": "Gọi cửa hàng qua số đã biết để xác nhận khoản cọc.",
+              "missing_information": ["Chưa xác minh người nhận."],
+              "draft_reply": "Bạn xác nhận lại số tiền và người nhận giúp mình nhé.",
+              "message_ids": ["m2"]}
+    outputs = iter([analysis, advice, {**advice, "message_ids": ["invented-message"]}])
+
+    class Upstream(BaseHTTPRequestHandler):
+        def do_POST(self):
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append((self.path, self.headers.get("Authorization"), request))
+            payload = {"choices": [{"finish_reason": "stop",
+                                    "message": {"content": json.dumps(next(outputs), ensure_ascii=False)}}]}
+            body = json.dumps(payload).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("LLM_API_KEY", "local-test-key")
+    monkeypatch.setenv("LLM_MODEL", "local-test-model")
+    with ThreadingHTTPServer(("127.0.0.1", 0), Upstream) as upstream:
+        monkeypatch.setenv("LLM_BASE_URL", f"http://127.0.0.1:{upstream.server_port}/v1")
+        server = Thread(target=upstream.serve_forever, daemon=True)
+        server.start()
+        try:
+            with TestClient(create_app()) as client:
+                case = client.post("/agent/case", json={"transcript": TEXT, "authorized": True})
+                assert case.status_code == 200
+                result = case.json()["analysis"]
+                quote = result["signals"][0]["evidence"][0]["quote"]
+                assert quote == TEXT.splitlines()[1].replace("654321", "[ĐÃ CHE]")
+                assert result["recommendations"] and result["similar_patterns"]
+                read = {"case_id": case.json()["case_id"], "action": "reply"}
+                follow = client.post("/agent/follow-up", json=read)
+                assert follow.status_code == 200
+                assert follow.json()["draft_reply"] == advice["draft_reply"]
+                assert follow.json()["evidence"] == [{"message_id": "m2", "quote": quote}]
+                rejected = client.post("/agent/follow-up", json=read)
+                assert rejected.status_code == 502
+                assert rejected.json()["detail"]["code"] == "invalid_model_output"
+        finally:
+            upstream.shutdown()
+            server.join(timeout=5)
+
+    assert len(requests) == 3
+    assert all(path == "/v1/chat/completions" and auth == "Bearer local-test-key" for path, auth, _ in requests)
+    payloads = [payload for _, _, payload in requests]
+    formats = [payload["response_format"]["json_schema"] for payload in payloads]
+    assert all(item["strict"] for item in formats)
+    assert [item["name"] for item in formats] == ["scam_journey_analysis", "gotcha_follow_up", "gotcha_follow_up"]
+    case_payload, follow_payload, later_payload = (json.loads(p["messages"][1]["content"]) for p in payloads)
+    assert {item["text"] for item in case_payload["messages"]} == {TEXT.splitlines()[0], quote}
+    assert follow_payload["action"] == "reply" and follow_payload["messages"][1]["text"] == quote
+    assert later_payload["history"][0]["answer"] == advice["answer"]
