@@ -79,3 +79,18 @@ The single-browser simulator creates a session with `POST /sandbox/session` and 
 Each `POST /sandbox/consent` sends `session_id`, the participant’s `role_token`, `participant` and boolean `granted`. The server timestamps decisions. Only the buyer token can call `POST /sandbox/analyze` with the exact agreed transcript after both grants. Wrong role, changed scope or missing consent returns 403. Revocation discards pending results. Results are returned directly to the requester. `POST /sandbox/reset` takes the session ID and buyer token and deletes the session. Expired or deleted sessions return 404.
 
 Payment checks work independently of chat permissions. Public POST quotas per client address per minute are 12 combined analysis requests and 120 other supported actions. Exhaustion returns HTTP 429 with `Retry-After`. State and quotas are per service process.
+
+## Gotcha Agent v3 additions
+
+The standalone workspace and the simulated chat host use the same Agent API. Existing v2 routes remain compatible.
+
+| Route | Request | Response |
+| --- | --- | --- |
+| `POST /agent/preview` | `{transcript}` | `{transcript}` with the exact minimized lines used for analysis. No model call or saved case. |
+| `POST /agent/case` | `{transcript, authorized: true}` on web, or `{transcript, sandbox: {session_id, role_token}}` in the playground | `{case_id, analysis, turns_left}` with the existing analysis shape. Embedded creation requires current buyer authorization and dual consent for the exact original transcript. |
+| `POST /agent/follow-up` | `{case_id, action}`, plus `sandbox: {session_id, role_token}` for an embedded case. Actions are `verify`, `clarify`, `reply` and web-only `ask`. Ask additionally requires `question` (up to 600 characters) and `authorized: true`. | `{answer, missing_information, draft_reply, evidence, turns_left}`. Evidence quotes are resolved from the same minimized transcript. A draft is editable advice and is never sent. |
+| `POST /agent/reset` | `{case_id}`, plus the same buyer access for an embedded case | `{status: "reset"}`. |
+
+Cases expire 15 minutes after creation. At most four provider attempts per case, with one in flight at a time. The server retains minimized transcript and successful follow-up turns in process memory. Case IDs are private capabilities, never stored by the browser. Embedded denial, revocation and session reset invalidate associated cases. Embedded questions use predefined actions so no arbitrary new data is sent under an old consent scope. Edit the source and obtain consent again to add new facts.
+
+Agent responses use `Cache-Control: no-store`. Invalid input is `422`, authorization or changed scope is `403`, missing/expired case is `404`, an in-flight turn is `409`, limits are `429`, invalid provider output is `502`, and unavailable provider/state is `503`. Errors retain the existing `{detail: {code, message}}` envelope. Preview and reset share the action limit. Case creation and follow-ups share the existing analysis limit.

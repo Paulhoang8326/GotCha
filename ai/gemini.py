@@ -79,6 +79,13 @@ class GeminiProvider:
             schema=RawAnalysis.model_json_schema(),
         )
 
+    def complete_follow_up(self, instruction: str, payload: dict, schema: dict) -> object:
+        return self._generate_json(
+            system_instruction=instruction,
+            parts=[{"text": json.dumps(payload, ensure_ascii=False)}],
+            schema=schema,
+        )
+
     def transcribe(self, parts: Sequence[MediaPart]) -> str:
         output = self._generate_json(
             system_instruction=_TRANSCRIPTION_PROMPT,

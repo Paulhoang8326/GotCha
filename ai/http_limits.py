@@ -34,6 +34,10 @@ class LimitInputBody:
 
         limit = {
             "/analyze": 512 * 1024,
+            "/agent/preview": 512 * 1024,
+            "/agent/case": 512 * 1024,
+            "/agent/follow-up": 16 * 1024,
+            "/agent/reset": 16 * 1024,
             "/intent/confirm": 16 * 1024,
             "/payment/check": 16 * 1024,
             "/sandbox/reset": 16 * 1024,
@@ -46,7 +50,7 @@ class LimitInputBody:
             return
 
         path = scope["path"].rstrip("/")
-        group = "analysis" if path in {"/analyze", "/sandbox/analyze"} else "actions"
+        group = "analysis" if path in {"/analyze", "/sandbox/analyze", "/agent/case", "/agent/follow-up"} else "actions"
         retry = self.retry_after((scope.get("client") or ("unknown",))[0], group, 12 if group == "analysis" else 120)
         if retry:
             response = JSONResponse(

@@ -12,44 +12,73 @@
 </head>
 <body>
   <a class="skip-link" href="#workspace">Chuyển đến phần phân tích</a>
-  <header class="mast"><div class="page-width"><a href="#workspace" class="wordmark">Gotcha<span>!</span></a><span>Trợ lý an toàn thanh toán</span></div></header>
+  <header class="mast"><div class="page-width mast-inner">
+    <button type="button" id="mode-web" class="wordmark" aria-label="Gotcha, về trang chính">Gotcha<span>!</span></button>
+    <button type="button" id="mode-sandbox" class="quiet-button">Thử tích hợp <span aria-hidden="true">↗</span></button>
+  </div></header>
   <main id="workspace" class="page-width workspace">
-    <section class="intro"><div><h1>Kiểm tra trước khi<br><em>chuyển tiền.</em></h1><p>Đọc lại lời nhắn, đối chiếu người nhận và số tiền trước khi quyết định.</p></div>
-    <div class="receipt"><span>Ví dụ đặt cọc</span><div>Dự kiến <b>500.000 ₫</b></div><div>Được yêu cầu <strong>5.000.000 ₫</strong></div><button id="hero-demo" type="button">Thử đối chiếu <span aria-hidden="true">↗</span></button></div></section>
-    <nav class="route-nav" aria-label="Chọn trải nghiệm"><button id="mode-web" aria-pressed="true">Hội thoại</button><button id="mode-payment" aria-pressed="false">Thanh toán</button><button id="mode-sandbox" aria-pressed="false">Sandbox mô phỏng</button></nav>
-    <section class="card sandbox-card" id="sandbox-controls" hidden aria-labelledby="sandbox-title">
-      <div class="section-kicker">MÔ PHỎNG · KHÔNG KẾT NỐI MOMO THẬT</div>
-      <h2 id="sandbox-title">Hội thoại mua bán</h2><div id="chat-bubbles" class="chat-bubbles"></div>
-      <p>Hội thoại tổng hợp có thể sửa. Không nhập thông tin thật. Hai bên đồng ý trước khi AI đọc hội thoại.</p>
-      <div class="sandbox-grid">
-        <div><h3>Góc nhìn</h3><div class="sample-buttons"><button type="button" id="view-buyer" class="secondary-button" aria-pressed="true">Người mua (riêng tư)</button><button type="button" id="view-seller" class="secondary-button" aria-pressed="false">Người bán</button></div></div>
-        <div><h3>Quyền phân tích</h3><label class="check-line"><input id="buyer-consent" type="checkbox"> Người mua đồng ý</label><label class="check-line"><input id="seller-consent" type="checkbox"> Người bán đồng ý</label><p id="consent-status" class="mode-note" role="status">Limited Mode · Không gửi chat tới AI</p></div>
-        <div><h3>Tình huống thanh toán</h3><label for="new-recipient">Loại giao dịch</label><select id="new-recipient"><option value="normal">Người nhận quen thuộc</option><option value="new">Người nhận mới</option><option value="refund">Yêu cầu chuyển trả</option></select><div id="trigger-warning" class="notice warning-notice" hidden>Đây là người nhận mới. Gotcha đề nghị kiểm tra ý định trước khi chuyển tiền.</div><button type="button" id="open-checkpoint" class="secondary-button">Chuẩn bị chuyển tiền</button></div>
+    <section id="web-intro" class="agent-intro">
+      <h1>Có gì đó chưa đúng trước khi chuyển tiền?</h1>
+      <p>Kể Gotcha nghe chuyện gì đã xảy ra. Cùng xem lại bằng chứng và chọn bước xác minh tiếp theo.</p>
+    </section>
+    <section class="sandbox-card" id="sandbox-controls" hidden aria-labelledby="sandbox-title">
+      <p class="section-kicker">MÔ PHỎNG TÍCH HỢP</p>
+      <h1 id="sandbox-title" tabindex="-1">Thử Gotcha trong đoạn chat</h1>
+      <p>Chỉnh sửa đoạn chat mẫu và thử mở công cụ Gotcha. Dùng dữ liệu giả lập cho cả hai vai trò.</p>
+      <div id="chat-bubbles" class="chat-bubbles" aria-label="Tin nhắn mô phỏng"></div>
+      <details class="host-edit">
+        <summary>Sửa đoạn chat mẫu</summary>
+        <label class="sr-only" for="host-transcript">Tin nhắn mô phỏng</label>
+        <textarea id="host-transcript" maxlength="30000" rows="5"></textarea>
+      </details>
+      <div class="host-controls">
+        <div>
+          <h2>Vai trò mô phỏng</h2>
+          <div class="sample-buttons">
+            <button type="button" id="view-buyer" class="secondary-button" aria-pressed="true">Người mua</button>
+            <button type="button" id="view-seller" class="secondary-button" aria-pressed="false">Người bán</button>
+          </div>
+        </div>
+        <div>
+          <h2>Quyền phân tích đoạn chat</h2>
+          <label class="check-line"><input id="buyer-consent" type="checkbox"> Người mua đồng ý</label>
+          <label class="check-line"><input id="seller-consent" type="checkbox"> Người bán đồng ý</label>
+          <p id="consent-status" class="mode-note" role="status">Limited Mode · Chỉ đối chiếu thanh toán</p>
+        </div>
       </div>
       <p id="sandbox-error" class="notice error-notice" role="alert" hidden></p>
-      <p id="counterpart-note" class="notice mode-note" hidden>Góc nhìn người bán: không hiển thị kết quả riêng tư, ý định hoặc chi tiết kiểm tra giao dịch của người mua.</p>
-      <button type="button" id="reset-sandbox" class="quiet-button">Phiên mô phỏng mới</button>
+      <p id="counterpart-note" class="notice mode-note" hidden>Góc nhìn người bán chỉ có đoạn chat chung và quyền đồng ý của người bán.</p>
+      <div class="sample-buttons">
+        <button type="button" id="open-agent" class="primary-button"><span class="shield-icon" aria-hidden="true">✓</span> Mở Gotcha riêng tư</button>
+        <button type="button" id="reset-sandbox" class="quiet-button">Đặt lại mô phỏng</button>
+      </div>
     </section>
 
+    <div id="agent-backdrop" hidden></div>
+    <section id="agent-panel" aria-labelledby="agent-title">
+      <header class="agent-panel-header">
+        <div><p class="section-kicker">GOTCHA AGENT</p><h2 id="agent-title" tabindex="-1">Kiểm tra tình huống</h2></div>
+        <button type="button" id="close-agent" class="quiet-button" hidden>Đóng</button>
+      </header>
     <section class="card input-card" aria-labelledby="input-title">
       <div class="card-heading">
         <div class="card-icon input-icon" aria-hidden="true"><span class="icon icon-chat"></span></div>
         <div>
-          <h2 id="input-title">Kiểm tra hội thoại</h2>
-          <p>Dán văn bản bạn muốn kiểm tra hoặc chọn một hội thoại mẫu.</p>
+          <h3 id="input-title">Chuyện gì đã xảy ra?</h3>
+          <p id="input-help">Mô tả tình huống hoặc dán tin nhắn liên quan.</p>
         </div>
-        <button type="button" class="quiet-button clear-button" id="clear-input" aria-label="Xóa hội thoại và kết quả" disabled>Xóa</button>
+        <button type="button" class="quiet-button clear-button" id="clear-input" aria-label="Đặt lại tình huống" disabled>Đặt lại</button>
       </div>
 
-      <div>
+      <div id="case-entry">
         <label for="transcript" class="field-label">Nội dung hội thoại</label>
         <textarea id="transcript" name="transcript" maxlength="30000" aria-describedby="text-hint text-count" placeholder="Dán tin nhắn hoặc ghi lại diễn biến bạn đã gặp…"></textarea>
         <div class="field-footer">
           <p id="text-hint">Mỗi tin nhắn một dòng, từ cũ đến mới.</p>
           <p id="text-count">0 dòng · 0 / 30.000 ký tự</p>
         </div>
-        <div class="samples">
-          <p class="field-label">Thử hội thoại mẫu</p>
+        <details class="samples" id="samples">
+          <summary>Thử một tình huống mẫu</summary>
           <div class="sample-buttons">
             <button type="button" class="sample-button" data-sample="deposit">Đặt cọc gấp</button>
             <button type="button" class="sample-button" data-sample="family">Giả danh người thân</button>
@@ -58,16 +87,24 @@
             <button type="button" class="sample-button" data-sample="confirmed">Đã đối chiếu</button>
             <button type="button" class="sample-button" data-sample="incomplete">Thiếu bối cảnh</button>
           </div>
-        </div>
+        </details>
       </div>
 
-      <label class="check-line" id="web-permission"><input type="checkbox" id="web-opt-in"> Tôi đã ẩn danh nội dung và được phép gửi để AI phân tích.</label>
+      <button type="button" class="secondary-button" id="preview-action">Xem nội dung gửi cho AI</button>
+      <section id="privacy-preview" class="notice privacy-preview" hidden aria-labelledby="preview-title">
+        <h3 id="preview-title" tabindex="-1">Kiểm tra trước khi gửi</h3>
+        <p>Gotcha đã thử che email, số điện thoại và mã rõ ràng. Hãy sửa nội dung nếu còn thông tin riêng tư.</p>
+        <pre id="preview-text"></pre>
+      </section>
+      <label class="check-line" id="web-permission" hidden><input type="checkbox" id="web-opt-in"> Tôi đã ẩn danh nội dung và được phép gửi để AI phân tích.</label>
       <p class="notice error-notice" id="input-error" role="alert" hidden></p>
       <button class="primary-button" type="button" id="primary-action" disabled>
         <span class="button-spinner" aria-hidden="true" hidden></span>
         <span id="primary-label">Phân tích hội thoại</span>
       </button>
-      <p class="privacy-note"><span class="icon icon-lock" aria-hidden="true"></span><span>Hãy che mã xác thực và thông tin cá nhân. Khi bạn chọn phân tích, Gotcha gửi văn bản đến Gemini hoặc dịch vụ AI được cấu hình để kiểm tra dấu hiệu rủi ro.</span></p>
+      <p id="private-mode" class="notice" hidden></p>
+      <p class="privacy-note"><span class="icon icon-lock" aria-hidden="true"></span><span>Xem trước chỉ xử lý tại máy chủ Gotcha. Sau khi bạn cho phép và chọn phân tích, nội dung đã che sẽ được gửi tới Gemini hoặc dịch vụ AI đang cấu hình.</span></p>
+      <button type="button" id="open-checkpoint" class="quiet-button">Tôi chỉ muốn đối chiếu giao dịch</button>
     </section>
 
     <section class="card result-card" hidden id="result-card" aria-labelledby="result-title">
@@ -97,6 +134,25 @@
       <div id="result-content" class="result-content" hidden></div>
     </section>
 
+    <section class="card follow-card" id="follow-card" hidden aria-labelledby="follow-title">
+      <h2 id="follow-title">Bạn muốn xác minh gì tiếp theo?</h2>
+      <p>Câu trả lời dựa trên nội dung bạn đã duyệt.</p>
+      <div class="sample-buttons">
+        <button type="button" class="secondary-button" data-follow="verify">Nên xác minh gì?</button>
+        <button type="button" class="secondary-button" data-follow="clarify">Còn thiếu gì?</button>
+        <button type="button" class="secondary-button" data-follow="reply">Soạn lời xác minh</button>
+      </div>
+      <form id="question-form">
+        <label for="follow-question">Hỏi thêm về tình huống này</label>
+        <input id="follow-question" maxlength="600" placeholder="Ví dụ: Vì sao tôi nên kiểm tra người nhận?">
+        <label class="check-line"><input id="question-opt-in" type="checkbox"> Cho phép gửi câu hỏi này. Tôi đã che thông tin riêng tư.</label>
+        <button type="submit" class="secondary-button" id="ask-question">Gửi câu hỏi</button>
+      </form>
+      <p id="follow-scope" class="mode-note" hidden>Muốn thêm dữ kiện? Đóng Gotcha, sửa đoạn chat mẫu và cấp lại quyền cho phạm vi mới.</p>
+      <p id="follow-status" class="mode-note" role="status"></p>
+      <ol id="follow-turns" class="follow-turns"></ol>
+    </section>
+
     <section class="card payment-card" hidden id="payment-card" aria-labelledby="payment-title">
       <div class="section-kicker">KIỂM TRA TRƯỚC KHI CHUYỂN</div>
       <h2 id="payment-title" tabindex="-1">Đối chiếu giao dịch</h2>
@@ -120,10 +176,11 @@
         </form>
       </div>
       <div id="payment-result" class="payment-result" role="status" aria-live="polite" hidden></div>
-      <div id="payment-actions" class="sample-buttons" hidden><button type="button" id="action-verify" class="secondary-button">Xác minh qua kênh chính thức</button><button type="button" id="action-correct" class="secondary-button">Sửa giao dịch</button><button type="button" id="action-stop" class="secondary-button">Dừng giao dịch mô phỏng</button><button type="button" id="action-continue" class="secondary-button">Tiếp tục mô phỏng</button></div>
+      <div id="payment-actions" class="sample-buttons" hidden><button type="button" id="action-verify" class="secondary-button">Xác minh qua kênh chính thức</button><button type="button" id="action-correct" class="secondary-button">Sửa giao dịch</button><button type="button" id="action-stop" class="secondary-button">Dừng đối chiếu</button><button type="button" id="action-continue" class="secondary-button">Đã hiểu</button></div>
       <p id="payment-action-note" class="mode-note" role="status"></p>
     </section>
 
+    </section>
     <p class="sr-only" id="status-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
   </main>
 

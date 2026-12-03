@@ -1,15 +1,16 @@
 # Gotcha!
 
-AI-powered financial scam prevention assistant.
+AI anti-scam companion for Vietnamese users. Think before you pay.
 
-## MVP
+## Gotcha Agent v3
 
-- Gotcha Web: paste an authorized, anonymized Vietnamese conversation or select a synthetic example; consent explicitly before real AI analysis.
-- Review contextual signals, evidence, suggested verification steps and sourced similar scam patterns.
-- Confirm payment intent and compare a proposed payment using deterministic rules.
-- Integration Sandbox: synthetic editable conversation, simulated dual consent, private buyer view, new-recipient prompt and payment checkpoint. Limited Mode does not send chat to AI. No real MoMo integration or transfers.
+[Product specification](https://app.notion.com/p/428fb05f1e5b814da6fed973c6cd6661)
 
-Warnings are advisory, not proof of fraud. No real payments or messaging-account access. Use synthetic or anonymized data only; do not commit private conversations or credentials.
+Describe a situation, review the minimized text and authorize analysis. The Agent shows evidence and sourced patterns, answers questions about the approved case and drafts verification replies you can edit and copy. Confirm your intended payment before comparing a separately entered draft.
+
+**Thử tích hợp** opens a small simulated chat host. The shield opens the same Agent in a side panel or mobile sheet. Each simulated role grants consent from its own view. Pending or revoked consent leaves payment checks available in Limited Mode. Edits to the chat require new grants.
+
+Gotcha offers verification guidance. Use synthetic or anonymized text. Gotcha has no messaging-account access or ability to transfer money.
 
 ## Run locally
 
@@ -25,8 +26,6 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` and `GEMINI_MODEL`. Open 
 The configured AI provider receives the text you submit for analysis. Use synthetic or anonymized input. Remove account numbers, private identification details, codes and passwords before submitting.
 
 For an OpenAI-compatible configuration, clear the Gemini variables and set `LLM_API_KEY`, `LLM_MODEL` and optionally `LLM_BASE_URL`. The provider must support strict JSON Schema.
-
-Choose **Hội thoại** to review and authorize text analysis, **Thanh toán** to confirm an intention and compare a separate draft, or **Sandbox mô phỏng** to try a private buyer check. In the sandbox, grant each role’s permission from its own preview, then return to the buyer. Editing the conversation requires new grants. Switching to the seller clears private results.
 
 ## Verify and deploy
 
@@ -55,13 +54,13 @@ Run `python scripts/smoke_deploy.py BASE_URL` against a configured service. Add 
 
 ### Reproduce the browser smoke test
 
-From the repository root, start the local FastAPI app with the test provider in one terminal. The browser test uses synthetic messages and saves full-page screenshots under `docs/screenshots/`.
+From the repository root, start the local FastAPI app with the test provider in one terminal. The browser test uses synthetic messages and a test provider.
 
 ```sh
-python -c "import uvicorn; from ai.api import create_app; from tests.test_knowledge import ContextSpy; uvicorn.run(create_app(ContextSpy()), host='127.0.0.1', port=18728)"
+python -c "import uvicorn; from ai.api import create_app; from tests.test_agent import AgentSpy; uvicorn.run(create_app(AgentSpy()), host='127.0.0.1', port=18730)"
 ```
 
 ```sh
-playwright-cli open http://127.0.0.1:18728
+playwright-cli open http://127.0.0.1:18730
 playwright-cli run-code --filename scripts/smoke_browser.js
 ```

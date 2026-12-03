@@ -6,6 +6,7 @@ from urllib.error import HTTPError
 import pytest
 
 from ai import gemini
+from ai.agent import ModelFollowUp
 from ai.gemini import GeminiProvider, MediaPart
 from ai.pipeline import analyze_messages
 from ai.provider import ModelOutputError, ModelRefusalError, ProviderConfigurationError, ProviderError
@@ -75,6 +76,20 @@ def test_native_transcription_passes_media_in_order_and_preserves_text(provider,
     assert payload["generationConfig"]["responseJsonSchema"]["required"] == ["transcript"]
     assert "chép" in payload["systemInstruction"]["parts"][0]["text"].lower()
     assert "tools" not in payload
+
+
+def test_native_follow_up_keeps_case_data_separate_and_requests_the_guidance_schema(provider, monkeypatch):
+    guidance = {"answer": "Gọi số đã biết trước.", "draft_reply": "", "missing_information": [], "message_ids": ["m1"]}
+    open_request = mock_gemini_response(monkeypatch, completion(guidance))
+    schema = ModelFollowUp.model_json_schema()
+    case = {"messages": [{"id": "m1", "text": "Chuyển gấp."}], "history": [], "action": "verify"}
+
+    assert provider.complete_follow_up("Use only the case.", case, schema) == guidance
+    body = json.loads(open_request.call_args.args[0].data)
+    assert body["systemInstruction"]["parts"][0]["text"] == "Use only the case."
+    assert json.loads(body["contents"][0]["parts"][0]["text"]) == case
+    assert body["generationConfig"]["responseJsonSchema"] == schema
+    assert "tools" not in body
 
 
 def test_native_response_ignores_thought_parts_and_combines_text(monkeypatch, provider):

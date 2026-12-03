@@ -115,6 +115,10 @@ class EphemeralStore:
         with self.lock:
             return self._get(key)
 
+    def discard(self, key):
+        with self.lock:
+            self.items.pop(key, None)
+
     def consent(self, key, token, participant, granted):
         with self.lock:
             state = self._get(key)
@@ -146,10 +150,10 @@ def normalize(value):
     return " ".join(value.split()).lower() if isinstance(value, str) else value
 
 
-def build_router(analyze_transcript, *, ttl_seconds=900):
+def build_router(analyze_transcript, *, ttl_seconds=900, sessions=None, forget_session=None):
     router = APIRouter()
     intents = EphemeralStore(ttl_seconds)
-    sessions = EphemeralStore(ttl_seconds)
+    sessions = sessions if sessions is not None else EphemeralStore(ttl_seconds)
 
     @router.post("/intent/confirm")
     def confirm(body: Intent):
@@ -185,11 +189,15 @@ def build_router(analyze_transcript, *, ttl_seconds=900):
     @router.post("/sandbox/reset")
     def reset(body: SessionAccess):
         sessions.reset(body.session_id, body.role_token)
+        if forget_session:
+            forget_session(body.session_id)
         return {"status": "reset"}
 
     @router.post("/sandbox/consent")
     def consent(body: Consent):
         both = sessions.consent(body.session_id, body.role_token, body.participant, body.granted)
+        if not body.granted and forget_session:
+            forget_session(body.session_id)
         return {"mode": "full" if both else "limited", "both_granted": both}
 
     @router.post("/sandbox/analyze")

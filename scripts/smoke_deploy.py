@@ -1,7 +1,7 @@
 """Smoke-test a Gotcha service using synthetic data only.
 
 Usage: python scripts/smoke_deploy.py https://YOUR-SERVICE.onrender.com
-Makes one AI analysis request. No client-side API key needed.
+Makes one analysis and one follow-up request. No client-side API key needed.
 """
 from hashlib import sha256
 import argparse
@@ -56,13 +56,24 @@ def main():
     call("/sandbox/analyze", {**seller, "transcript": text}, 403)
     call("/sandbox/reset", buyer)
     call("/sandbox/analyze", {**buyer, "transcript": text}, 404)
+    assert call("/agent/preview", {"transcript": "Email: buyer@example.test"})["transcript"] == "Email: [EMAIL]"
+    assert call("/agent/case", {"transcript": text}, 403)["detail"]["code"] == "consent_required"
+    request = {
+        "authorized": True,
+        "transcript": "Người mua: Tôi đồng ý đặt cọc 500.000 đồng.\nNgười bán: Đổi người nhận, chuyển ngay 5.000.000 đồng, chỉ còn 5 phút.",
+    }
     if args.without_provider:
-        assert call("/analyze", {"transcript": text}, 503)["detail"]["code"] == "analysis_unavailable"
+        assert call("/agent/case", request, 503)["detail"]["code"] == "analysis_unavailable"
         return
-    result = call("/analyze", {"transcript": "Nguoi ban: Chuyển cọc 500.000 đồng ngay, chỉ còn 5 phút.\nNguoi mua: Tôi muốn xác minh thông tin người nhận trước."})
+    case = call("/agent/case", request)
+    result = case["analysis"]
     assert result["risk_level"] in {"insufficient_context", "no_indicators_found", "verify", "pause"}
     assert isinstance(result["timeline"], list) and isinstance(result["recommendations"], list)
-    print("Smoke checks passed. Review real-model evidence and quality separately.")
+    follow_up = call("/agent/follow-up", {"case_id": case["case_id"], "action": "verify"})
+    assert follow_up["answer"].strip() and follow_up["turns_left"] == 3
+    assert all(evidence["quote"] in request["transcript"] for evidence in follow_up["evidence"])
+    call("/agent/reset", {"case_id": case["case_id"]})
+    print("Smoke checks passed. Review the real-model guidance for usefulness separately.")
 
 
 if __name__ == "__main__":
