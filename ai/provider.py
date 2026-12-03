@@ -118,18 +118,24 @@ class OpenAICompatibleProvider:
 
     def complete_with_context(self, messages: Sequence[Message], context: str) -> object:
         transcript = {"messages": [message.model_dump(mode="json", exclude_none=True) for message in messages]}
+        return self._complete_json(SYSTEM_PROMPT + context, transcript, "scam_journey_analysis", RawAnalysis.model_json_schema())
+
+    def complete_follow_up(self, instruction: str, payload: dict, schema: dict) -> object:
+        return self._complete_json(instruction, payload, "gotcha_follow_up", schema)
+
+    def _complete_json(self, instruction, data, name, schema):
         payload = {
             "model": self._model,
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT + context},
-                {"role": "user", "content": json.dumps(transcript, ensure_ascii=False)},
+                {"role": "system", "content": instruction},
+                {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
             ],
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "scam_journey_analysis",
+                    "name": name,
                     "strict": True,
-                    "schema": RawAnalysis.model_json_schema(),
+                    "schema": schema,
                 },
             },
         }

@@ -74,14 +74,23 @@ Response: {"status":"mismatch","mismatches":[{"field":"amount_vnd","expected":50
 Status: match, mismatch, insufficient_context. Match is not proof of safety. Positive integer VND amounts; normalize whitespace/case; do not equate distinct recipients. Unknown/expired intent must fail safely.
 
 ### Integration sandbox (simulation only)
-POST /sandbox/session — create an opaque server-issued session; response {"session_id":"opaque-id"}.
-POST /sandbox/consent
-Request: {"session_id":"opaque-id","participant":"buyer","granted":true}
-Response: {"mode":"limited","both_granted":false}
-The buyer and seller are simulated. Consent applies to a single session. When both participants grant consent, the response is `{"mode":"full","both_granted":true}`. Revoking either grant restores Limited Mode and blocks subsequent sandbox analysis requests. A model request already in progress may finish processing. The API discards its result after a revocation, even if consent is granted again before the result arrives. The UI clears private results and resets consent if the transcript changes. The seller preview clears private results, payment details and assistive announcements. Both roles are simulated in a single browser.
+The single-browser simulator creates a session with `POST /sandbox/session` and JSON field `scope_digest` (lowercase SHA-256 of the exact UTF-8 transcript). The response contains `session_id`, independent `buyer_token` and `seller_token` capabilities, the policy version and purpose. Keep tokens in memory. The simulator controls both roles for demonstration.
 
-POST /sandbox/analyze
-Request: {"session_id":"opaque-id","transcript":"synthetic dialogue"}
-Response: existing analysis schema only when both granted; otherwise HTTP 403 detail.code=consent_required. Server checks before invoking model. Limited mode never sends transcript to AI; use intent/payment checks only. Results stay in initiating private view; no simulated counterpart access. Do not use real personal data.
+Each `POST /sandbox/consent` sends `session_id`, the participant’s `role_token`, `participant` and boolean `granted`. The server timestamps decisions. Only the buyer token can call `POST /sandbox/analyze` with the exact agreed transcript after both grants. Wrong role, changed scope or missing consent returns 403. Revocation discards pending results. Results are returned directly to the requester. `POST /sandbox/reset` takes the session ID and buyer token and deletes the session. Expired or deleted sessions return 404.
 
-Use existing error format: 422 invalid input, 403 consent required, 404 unknown/expired session or intent, 503 unavailable. Short-lived in-memory state acceptable for single-service MVP; no raw transcript logs or persistence. Clearly label simulation; no actual payment or MoMo integration.
+Payment checks work independently of chat permissions. Public POST quotas per client address per minute are 12 combined analysis requests and 120 other supported actions. Exhaustion returns HTTP 429 with `Retry-After`. State and quotas are per service process.
+
+## Gotcha Agent v3 additions
+
+The standalone workspace and the simulated chat host use the same Agent API. Existing v2 routes remain compatible.
+
+| Route | Request | Response |
+| --- | --- | --- |
+| `POST /agent/preview` | `{transcript}` | `{transcript}` with the exact minimized lines used for analysis. No model call or saved case. |
+| `POST /agent/case` | `{transcript, authorized: true}` on web, or `{transcript, sandbox: {session_id, role_token}}` in the playground | `{case_id, analysis, turns_left}` with the existing analysis shape. Embedded creation requires current buyer authorization and dual consent for the exact original transcript. |
+| `POST /agent/follow-up` | `{case_id, action}`, plus `sandbox: {session_id, role_token}` for an embedded case. Actions are `verify`, `clarify`, `reply` and web-only `ask`. Ask additionally requires `question` (up to 600 characters) and `authorized: true`. | `{answer, missing_information, draft_reply, evidence, turns_left}`. Evidence quotes are resolved from the same minimized transcript. A draft is editable advice and is never sent. |
+| `POST /agent/reset` | `{case_id}`, plus the same buyer access for an embedded case | `{status: "reset"}`. |
+
+Cases expire 15 minutes after creation. At most four provider attempts per case, with one in flight at a time. The server retains minimized transcript and successful follow-up turns in process memory. Case IDs are private capabilities, never stored by the browser. Embedded denial, revocation and session reset invalidate associated cases. Embedded questions use predefined actions so no arbitrary new data is sent under an old consent scope. Edit the source and obtain consent again to add new facts.
+
+Agent responses use `Cache-Control: no-store`. Invalid input is `422`, authorization or changed scope is `403`, missing/expired case is `404`, an in-flight turn is `409`, limits are `429`, invalid provider output is `502`, and unavailable provider/state is `503`. Errors retain the existing `{detail: {code, message}}` envelope. Preview and reset share the action limit. Case creation and follow-ups share the existing analysis limit.

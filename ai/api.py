@@ -5,7 +5,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from ai.guardian import build_router
+from ai.agent import build_agent_router
+from ai.guardian import EphemeralStore, build_router
 from ai.knowledge import SimilarPattern, context_prompt, minimize_messages, retrieve_patterns
 from ai.http_limits import LimitInputBody
 from ai.model_config import get_analysis_provider
@@ -43,7 +44,7 @@ class AnalyzeResponse(AnalysisResult):
 
 
 def create_app(provider: ChatProvider | None = None) -> FastAPI:
-    app = FastAPI(title="Gotcha!", version="0.2.0")
+    app = FastAPI(title="Gotcha!", version="0.3.0")
     app.add_middleware(LimitInputBody)
 
     @app.middleware("http")
@@ -51,7 +52,7 @@ def create_app(provider: ChatProvider | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        if request.url.path.rstrip("/") in {"/analyze", "/transcribe"} or request.url.path.startswith(("/intent/", "/payment/", "/sandbox/")):
+        if request.url.path.rstrip("/") in {"/analyze", "/transcribe"} or request.url.path.startswith(("/agent/", "/intent/", "/payment/", "/sandbox/")):
             response.headers["Cache-Control"] = "no-store"
         if request.url.path == "/":
             response.headers["Content-Security-Policy"] = (
@@ -94,8 +95,7 @@ def create_app(provider: ChatProvider | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/analyze", response_model=AnalyzeResponse)
-    def analyze(body: TranscriptRequest | Conversation) -> AnalyzeResponse:
+    def prepare(body: TranscriptRequest | Conversation) -> list[Message]:
         try:
             conversation = body.to_conversation() if isinstance(body, TranscriptRequest) else body
         except ValidationError:
@@ -104,8 +104,13 @@ def create_app(provider: ChatProvider | None = None) -> FastAPI:
                 detail={"code": "invalid_input", "message": "Hội thoại không hợp lệ."},
             ) from None
 
-        model = provider if provider is not None else get_analysis_provider()
-        messages = minimize_messages(conversation.messages)
+        return minimize_messages(conversation.messages)
+
+    def resolve_provider():
+        return provider if provider is not None else get_analysis_provider()
+
+    def analyze_prepared(messages: list[Message]) -> AnalyzeResponse:
+        model = resolve_provider()
         patterns = retrieve_patterns(messages)
         result = analyze_messages(messages, model, context=context_prompt(patterns))
         assessment = assess_risk(result)
@@ -118,6 +123,10 @@ def create_app(provider: ChatProvider | None = None) -> FastAPI:
             similar_patterns=patterns,
         )
 
+    @app.post("/analyze", response_model=AnalyzeResponse)
+    def analyze(body: TranscriptRequest | Conversation) -> AnalyzeResponse:
+        return analyze_prepared(prepare(body))
+
     @app.post("/transcribe", include_in_schema=False)
     def reject_upload() -> None:
         raise HTTPException(
@@ -125,7 +134,19 @@ def create_app(provider: ChatProvider | None = None) -> FastAPI:
             detail={"code": "uploads_disabled", "message": "Tính năng tải tệp đã tắt. Hãy dán nội dung hội thoại."},
         )
 
-    app.include_router(build_router(lambda transcript: analyze(TranscriptRequest(transcript=transcript))))
+    sessions = EphemeralStore()
+    agent, forget_session = build_agent_router(
+        lambda transcript: prepare(TranscriptRequest(transcript=transcript)),
+        analyze_prepared,
+        resolve_provider,
+        sessions,
+    )
+    app.include_router(agent)
+    app.include_router(build_router(
+        lambda transcript: analyze(TranscriptRequest(transcript=transcript)),
+        sessions=sessions,
+        forget_session=forget_session,
+    ))
     return app
 
 
