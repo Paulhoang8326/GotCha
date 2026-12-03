@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements-ai.txt ./
+COPY requirements-ai.txt requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements-ai.txt
 
 COPY ai/ ./ai/
