@@ -1,8 +1,10 @@
 # Gotcha!
 
-AI-powered financial scam prevention assistant.
+AI anti-scam companion — Think before you pay.
 
-## MVP
+**Approved v3 target:** Web-first, integration-ready Embedded AI Agent. See [Product specification v3](docs/product-spec-v3.md) and [Notion source of truth](https://app.notion.com/p/428fb05f1e5b814da6fed973c6cd6661). The current implementation below is the v2 baseline, not a claim that v3 is already shipped.
+
+## Current baseline (v2; v3 implementation pending)
 
 - Gotcha Web: paste an authorized, anonymized Vietnamese conversation or select a synthetic example; consent explicitly before real AI analysis.
 - Review contextual signals, evidence, suggested verification steps and sourced similar scam patterns.
