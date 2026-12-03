@@ -140,6 +140,24 @@ def test_transport_errors_do_not_read_the_error_body_or_follow_redirects(monkeyp
     assert no_redirect.redirect_request(None, None, 307, None, None, "https://example.invalid") is None
 
 
+def test_upstream_failure_logs_allowlisted_reason_only(monkeypatch, provider, caplog):
+    body = io.BytesIO(json.dumps({"error": {
+        "status": "PERMISSION_DENIED",
+        "message": "sensitive upstream detail",
+        "details": [{"reason": "API_KEY_SERVICE_BLOCKED"}],
+    }}).encode())
+    error = HTTPError("https://generativelanguage.googleapis.com", 403, "private reason", {}, body)
+    monkeypatch.setattr(gemini._OPENER, "open", Mock(side_effect=error))
+
+    with pytest.raises(ProviderError, match=r"^Gemini returned HTTP 403\.$"):
+        provider.complete([])
+
+    assert "HTTP 403, API_KEY_SERVICE_BLOCKED" in caplog.text
+    assert "sensitive upstream detail" not in caplog.text
+    assert "private reason" not in caplog.text
+    assert "test-key" not in caplog.text
+
+
 @pytest.mark.parametrize("model", ["", "../private", "gemini?param=unexpected", "models/test/extra"])
 def test_model_path_is_validated(model):
     with pytest.raises(ProviderConfigurationError, match="GEMINI_MODEL"):
